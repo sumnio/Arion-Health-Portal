@@ -15,9 +15,9 @@ export default function PublicLayout() {
   const showAssistant = status === 'guest' && PUBLIC_ASSISTANT_PATHS.has(location.pathname);
   return <div className={'public-shell public-v2 ' + (home ? 'landing-shell' : 'auth-shell')}>
     <a className="skip-link" href="#main-content">Skip to content</a>
-    <header className="portal-header"><Brand /><nav aria-label="Public navigation">{home ? <><Link className="public-button secondary" to="/login">Login</Link><Link className="public-button primary" to="/register">Register</Link></> : <Link className="back-home" to="/">← Back to Home</Link>}</nav></header>
+    <header className="portal-header"><Brand /><nav aria-label="Public navigation">{home ? <><a className="header-phone" href="tel:+63288210577"><span aria-hidden="true">☎</span><span>(02) 8821 0577</span></a><Link className="public-button secondary" to="/login">Login</Link><Link className="public-button primary" to="/register">Register</Link></> : <Link className="back-home" to="/">← Back to Home</Link>}</nav></header>
     <main id="main-content" tabIndex="-1"><Outlet /></main>
-    <footer className="portal-footer"><span><strong>Arion Health Portal</strong><br />Your Health. Our Priority.</span><span>Secure portal access</span></footer>
+    {!home && <footer className="portal-footer"><span><strong>Arion Health Portal</strong><br />Your Health. Our Priority.</span><span>Secure portal access</span></footer>}
     {showAssistant && <ArionAssistantChat
       service={publicAssistantApiService}
       welcomeText={PUBLIC_ASSISTANT_CONFIG.welcomeMessage}

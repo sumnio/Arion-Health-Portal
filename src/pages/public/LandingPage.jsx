@@ -3,14 +3,8 @@ import { Link } from 'react-router-dom';
 import clinicExterior from '../../assets/arion-clinic-exterior.jpg';
 import clinicReception from '../../assets/arion-clinic-reception.jpg';
 
-const highlights = [
-  ['calendar', 'Book Appointments', 'Schedule your visit with an Arion clinic doctor.'],
-  ['record', 'View Medical Records', 'View your visit history and medical certificates in one place.'],
-  ['people', 'Contact the Clinic', 'Get help from Arion clinic doctors and support staff.'],
-];
 const clinicAddress = '20 Indonesia Street, corner France Street, Better Living Subdivision, Parañaque City, 1700 Metro Manila';
 const clinicMapUrl = 'https://www.google.com/maps/place/Arion+Medical+Surgical+Clinic/@14.4838328,121.0312203,17z/data=!3m1!4b1!4m6!3m5!1s0x3397cefe64cfa843:0x46d9ccab0fec5f7a!8m2!3d14.4838328!4d121.0312203!16s%2Fg%2F11bzw05dpn';
-const clinicMapEmbedUrl = 'https://www.google.com/maps?q=Arion%20Medical%20Surgical%20Clinic%2C%2020%20Indonesia%20Street%2C%20Para%C3%B1aque&z=17&output=embed';
 const clinicPhotos = [
   {
     src: clinicExterior,
@@ -23,11 +17,11 @@ const clinicPhotos = [
     caption: 'Inside Arion Medical Surgical Clinic',
   },
 ];
-function FeatureIcon({ kind }) {
+function ContactIcon({ kind }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    {kind === 'calendar' ? <><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M8 3v4m8-4v4M4 11h16m-12 4 3 3 5-5" /></>
-      : kind === 'record' ? <><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6" /></>
-      : <><circle cx="12" cy="7" r="3" /><path d="M6 21v-3a6 6 0 0 1 12 0v3M4 5a3 3 0 0 0 0 6m16-6a3 3 0 0 1 0 6M2 19v-3a4 4 0 0 1 3-4m17 7v-3a4 4 0 0 0-3-4" /></>}
+    {kind === 'location'
+      ? <><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" /><circle cx="12" cy="10" r="2.5" /></>
+      : <path d="M6.7 3.5 9 8l-2 1.6a15.8 15.8 0 0 0 7.4 7.4l1.6-2 4.5 2.3-.9 3.2a2 2 0 0 1-2.1 1.4C9.3 20.8 3.2 14.7 2.1 6.5a2 2 0 0 1 1.4-2.1l3.2-.9Z" />}
   </svg>;
 }
 export default function LandingPage() {
@@ -47,8 +41,8 @@ export default function LandingPage() {
     <section className="landing-hero" aria-labelledby="welcome-title">
       <div className="hero-copy">
         <h1 id="welcome-title">Welcome to Arion Health Portal</h1>
-        <p className="hero-lead">Book appointments, view your medical records, and stay connected with the clinic.</p>
-        <div className="hero-actions"><Link className="public-button primary" to="/login">Login <span aria-hidden="true">→</span></Link><Link className="public-button secondary" to="/register">Register</Link></div>
+        <p className="hero-lead">Book appointments and securely access your clinic information in one place.</p>
+        <div className="hero-actions"><Link className="public-button primary" to="/patient/book">Book an Appointment <span aria-hidden="true">→</span></Link><Link className="public-button secondary" to="/login">Login</Link></div>
       </div>
       <figure className="hero-art clinic-photo-carousel" aria-roledescription="carousel" aria-label="Arion Medical Surgical Clinic photos">
         <div className="clinic-photo-slides" aria-live="off">
@@ -73,12 +67,11 @@ export default function LandingPage() {
         </div>
       </figure>
     </section>
-    <section className="landing-highlights" aria-label="Your patient portal">
-      {highlights.map(([kind, title, description]) => <article key={kind}><span className="feature-icon"><FeatureIcon kind={kind} /></span><h2>{title}</h2><p>{description}</p></article>)}
-    </section>
-    <section className="clinic-location-section" aria-labelledby="clinic-location-title">
-      <div className="location-copy"><p className="eyebrow">Visit our clinic</p><h2 id="clinic-location-title">Arion Medical Surgical Clinic</h2><address>{clinicAddress}</address><div className="clinic-phone"><span>Call the Clinic</span><a href="tel:+63288210577">(02) 8821 0577</a></div><a className="public-button secondary" href={clinicMapUrl} target="_blank" rel="noreferrer">Get Directions <span aria-hidden="true">↗</span></a></div>
-      <div className="map-preview"><iframe title="Map showing Arion Medical Surgical Clinic" src={clinicMapEmbedUrl} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen /></div>
+    <section className="clinic-contact-strip" aria-labelledby="clinic-location-title">
+      <div className="clinic-contact-name"><span className="contact-icon"><ContactIcon kind="location" /></span><h2 id="clinic-location-title">Arion Medical Surgical Clinic</h2></div>
+      <address>{clinicAddress}</address>
+      <a className="clinic-contact-phone" href="tel:+63288210577"><span className="contact-icon"><ContactIcon kind="phone" /></span><span><small>Call the Clinic</small>(02) 8821 0577</span></a>
+      <a className="public-button secondary" href={clinicMapUrl} target="_blank" rel="noreferrer">Get Directions <span aria-hidden="true">↗</span></a>
     </section>
   </div>;
 }
