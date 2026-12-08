@@ -2,7 +2,7 @@
 
 ## v3.0.7 release preparation status
 
-The owner approved the v3.0.6 local development/UAT sign-off on December 8, 2026. v3.0.7 release-readiness investigation has started in read-only mode. Production deployment, data deletion, migrations, and remote configuration changes are not authorized without separate approval.
+The owner approved the v3.0.6 local development/UAT sign-off on December 8, 2026. v3.0.7 release-readiness investigation has started in read-only mode. Production deployment, data deletion, migrations, and remote configuration changes are not authorized without separate approval. Phase 2 Production database assessment is deferred because the owner chose not to create an additional restricted MongoDB user; no Production or Preview database was accessed. Backup, restoration, application rollback and emergency recovery planning is recorded in `docs/BACKUP_AND_ROLLBACK_v3.0.7.md`.
 
 ## v3.0.6 final handoff
 

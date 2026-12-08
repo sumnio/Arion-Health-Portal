@@ -43,6 +43,10 @@ The source model is additive/backward-compatible for structured Patient addresse
 
 Before release, take a provider-supported MongoDB backup and verify restoration into an isolated database. Preserve GridFS chunks/files together with metadata and validate Patient → appointment → record → certificate/document relationships. Identify synthetic records using documented markers and audit evidence only; do not assume all existing records are dummy data. Preserve legitimate Patients, appointments, clinical history and administrative accounts. Use an immutable deployment version, database rollback plan, monitored smoke tests and an owner-approved rollback decision. No records were created, deleted or modified by this investigation.
 
+## Phase 2 status — DEFERRED
+
+The owner deferred the read-only Production database assessment rather than creating an additional restricted MongoDB user. Production collection counts, orphan analysis, dummy-data classification, live index inspection and record-level compatibility verification remain outstanding release requirements. They must not be inferred from local schema review. Backup and rollback planning is documented in [BACKUP_AND_ROLLBACK_v3.0.7.md](BACKUP_AND_ROLLBACK_v3.0.7.md).
+
 ## Readiness classification
 
 | Requirement | Status | Reason |
