@@ -12,7 +12,7 @@ const AUTH_SECRET = 'email-verification-auth-test-secret';
 const HMAC_SECRET = 'email-verification-hmac-test-secret';
 const registration = {
   email: 'ivan.patient@example.com', password: 'CorrectHorse123!', display_name: 'Ivan Patient',
-  contact_number: '09171234567', dob: '1995-02-01', sex: 'male', address: null,
+  contact_number: '09171234567', dob: '1995-02-01', sex: 'male', address: { region_code: '1300000000', city_municipality_code: '1381300000', barangay_code: '1381300001', address_line: '123 Test Street' },
   emergency_contact_name: null, emergency_contact_number: null,
   emergency_contact_relationship: null, allergies: [],
 };

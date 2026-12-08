@@ -14,9 +14,12 @@ test('Admin searches and paginates real Patients while a no-account walk-in has 
   const walkIn = await adminScenario.createGuestPatient({ full_name: `E2E No Portal ${adminScenario.marker.slice(0, 6)}` });
   await loginAsAdmin(page, seededAdmin, () => currentTotp(seededAdmin.mfaSecret));
   await page.goto('/admin/patients');
-  await expect(page.getByText('Page 1 of 2')).toBeVisible();
+  const listing = await browserApi(page, '/api/admin/patients?status=all&page=1&limit=5');
+  expect(listing.status).toBe(200);
+  expect(listing.body.patients.page_count).toBeGreaterThanOrEqual(2);
+  await expect(page.getByText(`Page 1 of ${listing.body.patients.page_count}`)).toBeVisible();
   await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.getByText('Page 2 of 2')).toBeVisible();
+  await expect(page.getByText(`Page 2 of ${listing.body.patients.page_count}`)).toBeVisible();
 
   const search = page.getByLabel('Search by patient name or contact number');
   await search.fill(patients[2].full_name);
@@ -33,7 +36,6 @@ test('Admin searches and paginates real Patients while a no-account walk-in has 
   expect((await Patient.findById(walkIn.patientId).lean()).user_profile_id).toBeNull();
   assertBrowserClean();
 });
-
 test('Admin deactivates and reactivates Patient portal access while clinical history remains protected and intact', async ({ page, browser, adminScenario, seededAdmin }) => {
   const assertBrowserClean = observeBrowser(page);
   const patient = await adminScenario.createPatient({ full_name: `E2E Lifecycle Patient ${adminScenario.marker.slice(0, 6)}` });

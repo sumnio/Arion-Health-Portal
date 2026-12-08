@@ -1,5 +1,8 @@
-const labels = { pending: 'Pending', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled', no_show: 'No-show', draft: 'Draft', issued: 'Issued', active: 'Active', expired: 'Expired', legacy: 'Legacy' };
+import { appointmentDisplayStatus } from '../../services/appointmentDisplayStatus.js';
+
+const labels = { 'Scheduled': 'Scheduled', 'Checked In': 'Checked In', 'Completed': 'Completed', 'Cancelled': 'Cancelled', 'No Show': 'No Show', draft: 'Draft', issued: 'Issued', active: 'Active', expired: 'Expired', legacy: 'Legacy' };
 export default function StatusBadge({ status }) {
-  return <span className={'badge dashboard-status status-' + status}>{labels[status] ?? status}</span>;
+  const display = appointmentDisplayStatus(status);
+  return <span className={'badge dashboard-status status-' + String(display).toLowerCase().replaceAll(' ', '-')}>{labels[display] ?? display}</span>;
 }
 

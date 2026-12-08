@@ -20,7 +20,16 @@ test('Staff Doctors lists active Doctors with today schedule facts and dedicated
   await expect(page.getByRole('link', { name: 'Doctors', exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Doctors', exact: true }).click();
   await expect(page).toHaveURL('/staff/doctors');
-  const card = page.locator('.staff-doctor-card').filter({ has: page.getByRole('heading', { name: doctor.display_name }) });
+  await expect(page.locator('.staff-doctor-count')).toContainText('active Doctors');
+  let card = page.locator('.staff-doctor-card').filter({ hasText: doctor.display_name });
+  for (let pageNumber = 1; pageNumber < 10 && await card.count() === 0; pageNumber += 1) {
+    const next = page.locator('.staff-doctor-pagination button').last();
+    if (await next.count() === 0 || await next.isDisabled()) break;
+    await next.click();
+    await expect(page.locator('.staff-doctor-count')).toBeVisible();
+    card = page.locator('.staff-doctor-card').filter({ hasText: doctor.display_name });
+  }
+  await expect(card).toHaveCount(1);
   await expect(card.getByText(doctor.specialty)).toBeVisible();
   await expect(card.getByText('1', { exact: true })).toBeVisible();
   const scheduleStillActive = zonedDateTimeToUtc(today, '23:30', 'Asia/Manila') > new Date();

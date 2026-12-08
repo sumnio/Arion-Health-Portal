@@ -249,6 +249,7 @@ export function loadConfig(environment = process.env) {
     emailFrom: environment.EMAIL_FROM?.trim() || '',
     appBaseUrl: parseAppBaseUrl(environment.APP_BASE_URL, nodeEnv),
     e2eEmailCaptureKey: nodeEnv === 'test' ? environment.E2E_EMAIL_CAPTURE_KEY?.trim() || '' : '',
+    uatEmailCaptureKey: nodeEnv === 'development' ? environment.UAT_EMAIL_CAPTURE_KEY?.trim() || '' : '',
     clinicTimeZone: environment.CLINIC_TIME_ZONE?.trim() || (nodeEnv === 'production' ? '' : 'Asia/Manila'),
     clinicOpenTime: environment.CLINIC_OPEN_TIME?.trim() || '',
     clinicCloseTime: environment.CLINIC_CLOSE_TIME?.trim() || '',

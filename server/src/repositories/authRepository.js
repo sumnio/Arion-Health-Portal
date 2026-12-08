@@ -11,6 +11,10 @@ function safeProfile(profile) {
   };
 }
 
+function normalizedName(value) {
+  return String(value ?? '').normalize('NFKC').trim().toLocaleLowerCase().replace(/\s+/g, ' ');
+}
+
 async function createWithSession(data, session) {
   const [profile] = await UserProfile.create(
     [
@@ -36,6 +40,9 @@ async function createWithSession(data, session) {
         emergency_contact_number: data.emergency_contact_number,
         emergency_contact_relationship: data.emergency_contact_relationship,
         allergies: data.allergies,
+        approval_status: data.approval_status,
+        approval_reason_codes: data.approval_reason_codes,
+        approval_submitted_at: data.approval_submitted_at,
       },
     ],
     { session },
@@ -134,7 +141,11 @@ export const authRepository = {
 
   async findSafeProfileById(id) {
     const profile = await UserProfile.findById(id).lean();
-    return safeProfile(profile);
+    if (!profile) return null;
+    const patient = profile.role === 'patient'
+      ? await Patient.findOne({ user_profile_id: id }).select('approval_status').lean()
+      : null;
+    return { ...safeProfile(profile), approval_status: patient?.approval_status ?? 'approved' };
   },
 
   async findAuthenticationContextByProfileId(id) {
@@ -143,8 +154,11 @@ export const authRepository = {
       AuthAccount.findOne({ user_profile_id: id }).select('auth_session_version').lean(),
     ]);
     if (!profile || !account) return null;
+    const patient = profile.role === 'patient'
+      ? await Patient.findOne({ user_profile_id: id }).select('approval_status').lean()
+      : null;
     return {
-      profile: safeProfile(profile),
+      profile: { ...safeProfile(profile), approval_status: patient?.approval_status ?? 'approved' },
       sessionVersion: account.auth_session_version ?? 0,
     };
   },
@@ -157,6 +171,37 @@ export const authRepository = {
     })
       .select('_id')
       .lean();
+  },
+
+  async findPotentialDuplicatePatients({ full_name, contact_number, dob, excludeId = null }) {
+    const candidates = await Patient.find({
+      dob,
+      ...(excludeId ? { _id: { $ne: excludeId } } : {}),
+      $or: [{ contact_number }, { user_profile_id: { $ne: null } }],
+    }).select('_id full_name contact_number user_profile_id').lean();
+    const name = normalizedName(full_name);
+    return candidates.filter((candidate) =>
+      candidate.contact_number === contact_number || normalizedName(candidate.full_name) === name,
+    );
+  },
+
+  async autoApprovePatientAfterVerification(accountId) {
+    const account = await AuthAccount.findById(accountId).select('user_profile_id').lean();
+    if (!account) return null;
+    const patient = await Patient.findOne({ user_profile_id: account.user_profile_id }).lean();
+    if (!patient || patient.approval_status !== 'pending_review') return patient;
+    const duplicates = await this.findPotentialDuplicatePatients({
+      full_name: patient.full_name,
+      contact_number: patient.contact_number,
+      dob: patient.dob,
+      excludeId: patient._id,
+    });
+    if (duplicates.length) return patient;
+    return Patient.findOneAndUpdate(
+      { _id: patient._id, approval_status: 'pending_review' },
+      { $set: { approval_status: 'approved' }, $unset: { approval_reason_codes: 1 } },
+      { new: true },
+    ).lean();
   },
 
   async createPatientRegistration(data) {

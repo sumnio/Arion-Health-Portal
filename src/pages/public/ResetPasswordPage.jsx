@@ -4,6 +4,8 @@ import AuthCard from '../../components/public/AuthCard.jsx';
 import FormField from '../../components/public/FormField.jsx';
 import { apiErrorMessage } from '../../services/apiClient.js';
 import { authService } from '../../services/authService.js';
+import PasswordRequirements from '../../components/public/PasswordRequirements.jsx';
+import { isPasswordPolicyValid } from '../../services/passwordPolicy.js';
 
 const INVALID_LINK = 'This password reset link is invalid or has expired.';
 
@@ -13,6 +15,8 @@ export default function ResetPasswordPage() {
   const [state, setState] = useState('loading');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -39,7 +43,11 @@ export default function ResetPasswordPage() {
     event.preventDefault();
     setError('');
     const values = Object.fromEntries(new FormData(event.currentTarget));
-    if (values.password !== values.confirm_password) {
+    if (!isPasswordPolicyValid(password)) {
+      setError('Password does not meet the requirements below.');
+      return;
+    }
+    if (password !== confirmPassword) {
       setError('Passwords do not match.');
       return;
     }
@@ -82,17 +90,18 @@ export default function ResetPasswordPage() {
         name="password"
         type="password"
         autoComplete="new-password"
-        minLength="8"
-        maxLength="128"
+        value={password}
+        onChange={event => setPassword(event.target.value)}
         required
       />
+      <PasswordRequirements password={password} />
       <FormField
         label="Confirm New Password"
         name="confirm_password"
         type="password"
         autoComplete="new-password"
-        minLength="8"
-        maxLength="128"
+        value={confirmPassword}
+        onChange={event => setConfirmPassword(event.target.value)}
         required
       />
       {error && <p className="form-error" role="alert">{error}</p>}

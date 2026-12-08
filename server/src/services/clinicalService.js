@@ -63,6 +63,7 @@ function patientView(patient) {
     dob: patient?.dob ? new Date(patient.dob).toISOString().slice(0, 10) : null,
     sex: patient?.sex ?? null, contact_number: patient?.contact_number ?? null,
     allergies: patient?.allergies ?? [], is_pwd: patient?.pwd_verification?.status === 'verified',
+    city_municipality: patient?.address && typeof patient.address === 'object' ? patient.address.city_municipality_name ?? null : null,
   };
 }
 
@@ -221,7 +222,7 @@ export function createClinicalService({ repository, clinic, notificationTriggers
         end = zonedDateTimeToUtc(addDays(filters.date, 1), '00:00', clinic.timeZone);
       }
       if (filters.patient_id != null) validateClinicalObjectId(filters.patient_id, 'patient_id');
-      const appointments = await repository.listAppointmentsForDoctor(id(doctor), { start, end, patientId: filters.patient_id });
+      const appointments = await repository.listAppointmentsForDoctor(id(doctor), { start, end, patientId: filters.patient_id, directory: filters.directory });
       const records = await repository.listRecordAppointmentIds(appointments.map((item) => item._id ?? item.id));
       const recordByAppointment = new Map(records.map((record) => [id(record.appointment_id), id(record)]));
       return appointments.map((appointment) => ({

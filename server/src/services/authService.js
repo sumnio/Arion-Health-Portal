@@ -1,4 +1,5 @@
 import { httpError } from '../utils/httpError.js';
+import { validatePasswordPolicy } from '../validation/passwordPolicy.js';
 
 const INVALID_CREDENTIALS = 'Invalid email or password.';
 export const FORGOT_PASSWORD_RESPONSE =
@@ -42,10 +43,7 @@ export function createAuthService({ repository, passwords, tokens, mfa, accountS
       if (await repository.findAccountByEmail(input.email)) {
         throw httpError(409, 'EMAIL_ALREADY_REGISTERED', 'An account with this email already exists. Sign in to continue.');
       }
-      if (
-        repository.findUnlinkedPatientCandidate &&
-        (await repository.findUnlinkedPatientCandidate(input))
-      ) {
+      if (repository.findUnlinkedPatientCandidate && (await repository.findUnlinkedPatientCandidate(input))) {
         throw httpError(
           409,
           'PATIENT_LINK_REVIEW_REQUIRED',
@@ -54,14 +52,25 @@ export function createAuthService({ repository, passwords, tokens, mfa, accountS
       }
 
       const passwordHash = await passwords.hash(input.password);
+      const duplicateReasons = repository.findPotentialDuplicatePatients
+        ? (await repository.findPotentialDuplicatePatients(input)).map((item) =>
+          item.contact_number === input.contact_number ? 'phone_dob_match' : 'name_dob_match',
+        )
+        : [];
       try {
         const registration = await repository.createPatientRegistration({
           ...input,
           password_hash: passwordHash,
           email_verification_required: Boolean(accountSecurity && email),
           email_verified_at: null,
+          approval_status: duplicateReasons.length ? 'pending_review' : 'pending_review',
+          approval_reason_codes: duplicateReasons,
+          approval_submitted_at: new Date(),
         });
-        if (!accountSecurity || !email) return registration.profile;
+        if (!accountSecurity || !email) {
+          await repository.autoApprovePatientAfterVerification?.(registration.account._id);
+          return registration.profile;
+        }
         const verification = await accountSecurity.createRegistrationVerificationChallenge(
           registration.account._id,
         );
@@ -139,6 +148,9 @@ export function createAuthService({ repository, passwords, tokens, mfa, accountS
     async verifyEmail(sessionToken, code) {
       const verified = await accountSecurity.verifyRegistrationCode({ sessionToken, code });
       if (!verified.valid) throw verificationError(verified.reason);
+      if (verified.record?.account?._id && repository.autoApprovePatientAfterVerification) {
+        await repository.autoApprovePatientAfterVerification(verified.record.account._id);
+      }
       return { status: 'EMAIL_VERIFIED' };
     },
 
@@ -193,6 +205,7 @@ export function createAuthService({ repository, passwords, tokens, mfa, accountS
     },
 
     async resetPassword(sessionToken, password) {
+      validatePasswordPolicy(password);
       const passwordHash = await passwords.hash(password);
       const completed = await accountSecurity.completePasswordReset(sessionToken, passwordHash);
       if (!completed.valid) throw passwordResetError(completed.reason);

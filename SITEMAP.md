@@ -49,6 +49,7 @@ STAFF
 /staff/calendar
 /staff/queue
 /staff/patients
+/staff/portal-invitations
 /staff/patients/:id
 /staff/doctors
 /staff/doctors/:id/schedule
@@ -60,6 +61,7 @@ ADMIN
 /admin/dashboard
 /admin/analytics
 /admin/patients
+/admin/account-approvals
 /admin/doctors
 /admin/staff
 /admin/audit-logs
@@ -78,4 +80,10 @@ Post-login navigation:
 - `admin` -> `/admin/dashboard`
 
 These redirects are navigation only. Route guards and future backend authorization plus database access controls must independently enforce authentication, active status, ownership, and role permissions. Supabase RLS is one possible enforcement mechanism when that provider is selected.
+
+## Address reference routes (v3.0.1)
+
+- `GET /api/address/geography` returns pinned PSGC regions, provinces, and independent cities.
+- `GET /api/address/areas/:code` returns dependent cities/municipalities and barangays.
+- Registration and Staff walk-in forms use these dependent controls; backend hierarchy validation remains authoritative.
 

@@ -67,6 +67,9 @@ export function createAdminApiService(repository = adminApiRepository) {
     async listPatients({ search = '', status = 'all', page: pageNumber = 1, limit = 5 } = {}) { return page(await repository.getPatients({ search, status, page: pageNumber, limit })); },
     getPatient: (id) => repository.getPatient(id),
     setPatientStatus(patient) { return patient.account_status === 'active' ? repository.deactivatePatient(patient.id) : repository.reactivatePatient(patient.id); },
+    async listAccountApprovals({ search = '', status = 'pending_review', page: pageNumber = 1 } = {}) { return page(await repository.getAccountApprovals({ search, status, page: pageNumber, limit: 10 })); },
+    approveAccount(id, reason) { return repository.approveAccount(id, reason ? { reason } : {}); },
+    rejectAccount(id, reason) { return repository.rejectAccount(id, reason ? { reason } : {}); },
     async listAuditLogs(filters = {}) {
       const result = await repository.getAuditLogs({ ...filters, limit: 10 });
       return {

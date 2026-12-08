@@ -14,14 +14,14 @@ test('Patient loads, updates, and persists an approved profile field', async ({ 
   await expect(page.getByRole('textbox', { name: 'Full name *' })).toBeEnabled();
 
   const address = `E2E address ${Date.now()}`;
-  await page.getByRole('textbox', { name: 'Address (optional)' }).fill(address);
+  await page.getByRole('textbox', { name: 'House / Unit No., Street, Subdivision *' }).fill(address);
   await page.getByRole('button', { name: 'Save Changes' }).click();
   await expect(page.getByRole('status')).toContainText('Changes saved successfully.');
   await expect(page.getByRole('button', { name: 'Edit Profile' })).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole('textbox', { name: 'Address (optional)' })).toBeDisabled();
-  await expect(page.getByRole('textbox', { name: 'Address (optional)' })).toHaveValue(address);
+  await expect(page.getByRole('textbox', { name: 'House / Unit No., Street, Subdivision *' })).toBeDisabled();
+  await expect(page.getByRole('textbox', { name: 'House / Unit No., Street, Subdivision *' })).toHaveValue(address);
   assertBrowserClean();
 });
 

@@ -8,6 +8,11 @@
 .doctor-dashboard .doctor-welcome-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .doctor-dashboard .doctor-welcome-icon { color: #7a9d90; width: 90px; flex-shrink: 0; }
 .doctor-dashboard .doctor-mock-note { font-size: 12px; margin: 14px 0; }
+.doctor-dashboard .doctor-completion-reminder { margin: 14px 0 18px; padding: 14px 16px; border: 1px solid #e6c982; border-radius: 7px; background: #fff7e6; color: #79520c; }
+.doctor-dashboard .doctor-completion-reminder p { color: #79520c; margin: 5px 0; }
+.doctor-dashboard .doctor-completion-reminder ul { margin: 8px 0 0; padding-left: 18px; }
+.doctor-dashboard .doctor-completion-reminder a { color: #79520c; font-weight: 700; text-decoration: underline; }
+.doctor-dashboard .doctor-reminder-more { display: inline-block; margin-top: 8px; font-size: 13px; }
 .doctor-dashboard .doctor-counts { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .doctor-dashboard .doctor-panel, .doctor-dashboard .dashboard-card { background: white; border: 1px solid #dfe7ee; border-radius: 9px; padding: 20px; }
 .doctor-dashboard .doctor-counts .doctor-panel { display: flex; align-items: center; gap: 16px; }
@@ -32,5 +37,6 @@
 .doctor-dashboard .status-completed { background: #e2edff; color: #165ec0; }
 .doctor-dashboard .status-confirmed { background: #ddf4e9; color: #166447; }
 .doctor-dashboard .status-pending { background: #fff3d9; color: #825400; }
+.doctor-dashboard .status-pending-completion { background: #fff3d9; color: #825400; }
 @media (max-width: 1100px) { .doctor-dashboard .doctor-dashboard-top { grid-template-columns: 1fr; } .doctor-dashboard .doctor-schedule li { grid-template-columns: 85px minmax(0, 1fr); } }
 @media (max-width: 550px) { .doctor-dashboard .doctor-welcome-icon { display: none; } .doctor-dashboard .doctor-panel, .doctor-dashboard .dashboard-card, .doctor-dashboard .doctor-welcome { padding: 18px; } .doctor-dashboard .doctor-counts .doctor-panel { flex-direction: column; align-items: flex-start; gap: 10px; } .doctor-dashboard .dashboard-card-heading { align-items: flex-start; flex-direction: column; gap: 0; } }

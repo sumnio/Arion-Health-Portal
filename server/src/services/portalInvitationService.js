@@ -1,4 +1,5 @@
 import { httpError } from '../utils/httpError.js';
+import { validatePasswordPolicy } from '../validation/passwordPolicy.js';
 
 const INVITATION_TTL_MS = 24 * 60 * 60 * 1000;
 const OTP_TTL_MS = 10 * 60 * 1000;
@@ -42,8 +43,14 @@ export function createPortalInvitationService({ repository, tokens, passwords, e
         if (error?.code === 11000) throw httpError(409, 'EMAIL_IN_USE', 'This email is already connected to another Patient.');
         throw error;
       }
-      try { await email.sendPortalInvitationEmail({ to: emailAddress, token }); }
-      catch (error) { await repository.invalidateDelivery(invitation._id, patientId, now()); throw error; }
+      try {
+        await email.sendPortalInvitationEmail({ to: emailAddress, token });
+        await repository.markDeliverySent?.(invitation._id, now());
+      } catch (error) {
+        await repository.markDeliveryFailed?.(invitation._id, now());
+        await repository.invalidateDelivery(invitation._id, patientId, now());
+        throw error;
+      }
       return { invitation_id: String(invitation._id), masked_email: maskedEmail(emailAddress), expires_at: invitation.expires_at };
     },
     async inspect(token) {
@@ -77,7 +84,8 @@ export function createPortalInvitationService({ repository, tokens, passwords, e
     },
     async complete({ token, claimSession, password }) {
       const found = await context(token); const current = now();
-      if (!found || typeof password !== 'string' || password.length < 8 || password.length > 128) throw httpError(400, 'INVALID_CLAIM', 'The account claim could not be completed.');
+      if (!found) throw httpError(400, 'INVALID_CLAIM', 'The account claim could not be completed.');
+      try { validatePasswordPolicy(password, { code: 'INVALID_CLAIM' }); } catch { throw httpError(400, 'INVALID_CLAIM', 'The account claim password does not meet the required policy.'); }
       if (await repository.findAccountByEmail(found.invitation.email)) throw httpError(409, 'EMAIL_IN_USE', 'This email already belongs to another portal account.');
       let result;
       try { result = await repository.claim({ invitationId: found.invitation._id, patientId: found.patient._id, email: found.invitation.email, claimSessionHash: tokens.hashPortalInvitationSession(claimSession), passwordHash: await passwords.hash(password), now: current }); }

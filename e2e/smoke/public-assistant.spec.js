@@ -35,7 +35,7 @@ test('public assistant guides an appointment question through categories and bac
   await expect(panel.getByRole('button', { name: 'Getting Started' })).toBeFocused();
   await panel.getByRole('button', { name: 'Appointments' }).click();
   await panel.getByRole('button', { name: 'How do I book an appointment?' }).click();
-  await expect(panel.getByText(/Patient bookings start as Pending/)).toBeVisible();
+  await expect(panel.getByText(/successful booking is immediately Scheduled/)).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Browse topics' })).toBeVisible();
   assertBrowserClean();
 });

@@ -1,5 +1,11 @@
 # Arion Health Portal
 
+## v3.0.6 final local-UAT baseline
+
+The frozen local baseline has passed 735 backend tests, 237 frontend tests, and 116 Playwright journeys. The production build and both dependency audits pass with zero reported vulnerabilities. Local UAT uses synthetic data; external email, SMS, AI, and scheduled-job delivery remain disabled or deferred. See [docs/UAT_REPORT_v3.0.6.md](docs/UAT_REPORT_v3.0.6.md), [docs/RELEASE_READINESS_v3.0.7.md](docs/RELEASE_READINESS_v3.0.7.md), and [docs/UAT_SIGN_OFF_v3.0.6.md](docs/UAT_SIGN_OFF_v3.0.6.md).
+
+The owner accepted v3.0.6 local development/UAT on December 8, 2026. v3.0.7 release preparation is read-only; Production deployment, migrations, cleanup, and remote configuration changes require separate approval.
+
 ## Final MVP status
 
 MVP development and deployment are complete through Milestone 25.8. The live Production site is [arion-health-portal.vercel.app](https://arion-health-portal.vercel.app) and remains **DEPLOYED + RESTRICTED** for school/demo use with synthetic data only. The protected Preview site is [arion-health-preview.vercel.app](https://arion-health-preview.vercel.app) and uses a separate database and environment configuration.

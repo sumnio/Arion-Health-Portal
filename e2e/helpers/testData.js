@@ -27,7 +27,7 @@ export function buildTestPatient() {
     contact_number: `09${Date.now().toString().slice(-9)}`,
     dob: '1990-01-15',
     sex: 'other',
-    address: null,
+    address: { region_code: '1300000000', province_code: null, city_municipality_code: '1381000000', barangay_code: '1381000001', address_line: '1 E2E Test Street' },
     emergency_contact_name: null,
     emergency_contact_number: null,
     emergency_contact_relationship: null,

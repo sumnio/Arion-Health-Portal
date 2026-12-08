@@ -178,7 +178,7 @@ test('Doctor completes the assigned record, Prescription, certificate, PDF, and 
   await page.getByRole('button', { name: formatBookingDateForTest(followUpSlot.date) }).click();
   await page.getByRole('radio', { name: /11:00 AM/ }).check();
   await page.getByRole('button', { name: 'Confirm Appointment' }).click();
-  await expect(page.getByRole('heading', { name: 'Appointment request created' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Appointment booked' })).toBeVisible();
   const linked = await Appointment.findOne({ source_medical_record_id: record._id }).lean();
   expect(linked).toMatchObject({ patient_id: expect.anything(), doctor_id: expect.anything(), visit_type: 'follow_up', status: 'pending' });
   expect((await MedicalRecord.findById(record._id).lean()).follow_up_recommended_date.toISOString().slice(0, 10)).toBe(followUpSlot.date);

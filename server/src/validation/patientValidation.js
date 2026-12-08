@@ -1,6 +1,7 @@
 import { httpError } from '../utils/httpError.js';
 import { boundedText, INPUT_LIMITS } from './inputValidation.js';
 import { validatePhilippineMobile } from './phoneValidation.js';
+import { validateStructuredAddress } from '../services/addressGeographyService.js';
 
 const editableFields = new Set([
   'full_name',
@@ -67,6 +68,12 @@ export function validatePatientProfilePatch(body) {
       if (!Array.isArray(body.allergies)) throw httpError(400, 'INVALID_INPUT', 'allergies must be an array.');
       if (body.allergies.length > INPUT_LIMITS.allergies) throw httpError(400, 'INVALID_INPUT', `allergies must contain at most ${INPUT_LIMITS.allergies} items.`);
       updates.allergies = body.allergies.map((item, index) => boundedText(item, `allergies[${index}]`, INPUT_LIMITS.shortText, { code: 'INVALID_INPUT' }));
+    } else if (field === 'address') {
+      // Preserve legacy free-text addresses on unrelated profile edits; any new
+      // structured address is still normalized and hierarchy-validated.
+      updates[field] = typeof body[field] === 'string'
+        ? optionalText(body[field], field)
+        : validateStructuredAddress(body[field]);
     } else {
       updates[field] = optionalText(body[field], field);
     }

@@ -24,7 +24,8 @@ test('Patient books a published slot and appointment/detail persist after refres
   await selectBooking(page, doctor, slot, reason);
   await page.getByRole('button', { name: 'Confirm Appointment' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Appointment request created' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Appointment booked' })).toBeVisible();
+  await expect(page.getByText('Your appointment is Scheduled. Staff will confirm your arrival at the clinic.')).toBeVisible();
   await page.getByRole('link', { name: 'View My Appointments' }).click();
   await expect(page.getByText(reason)).toBeVisible();
   await page.reload();
@@ -34,7 +35,7 @@ test('Patient books a published slot and appointment/detail persist after refres
   await expect(page.getByRole('heading', { name: 'Appointment Details' })).toBeVisible();
   await expect(page.getByText(doctor.display_name)).toBeVisible();
   await expect(page.getByText('General Consultation')).toBeVisible();
-  await expect(page.getByText('Pending', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Scheduled', { exact: true }).first()).toBeVisible();
   await expect(page.getByText(reason)).toBeVisible();
   await page.reload();
   await expect(page.getByText(reason)).toBeVisible();

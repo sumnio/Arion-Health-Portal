@@ -2,6 +2,7 @@ import { AuditLog } from '../../server/src/models/index.js';
 import { test, expect } from '../fixtures/test.js';
 import { loginAsAdmin, loginAsDoctor, loginAsPatient, loginAsStaff } from '../helpers/auth.js';
 import { currentTotp } from '../helpers/totp.js';
+import { e2eBaseUrl } from '../helpers/browserApi.js';
 
 test('MFA-authenticated Admin reviews, filters, searches, and paginates read-only audit logs', async ({ page, adminScenario, seededAdmin }) => {
   await loginAsAdmin(page, seededAdmin, () => currentTotp(seededAdmin.mfaSecret));
@@ -27,7 +28,15 @@ test('MFA-authenticated Admin reviews, filters, searches, and paginates read-onl
   await expect(page.getByRole('heading', { name: 'Audit Logs', exact: true })).toBeVisible();
 
   const search = page.getByRole('searchbox', { name: 'Search actor or target' });
-  await search.fill(marker);
+  const searchAndWait = async (value) => {
+    const response = page.waitForResponse((candidate) => {
+      if (!candidate.url().includes('/api/admin/audit-logs') || !candidate.ok()) return false;
+      return new URL(candidate.url()).searchParams.get('search') === value;
+    });
+    await search.fill(value);
+    await response;
+  };
+  await searchAndWait(marker);
   await expect(page.locator('tbody tr')).toHaveCount(10);
   await expect(page.locator('tbody tr').first()).toContainText(`Audit Actor ${marker} 11`);
   await expect(page.getByText('Page 1 of 2')).toBeVisible();
@@ -55,12 +64,12 @@ test('MFA-authenticated Admin reviews, filters, searches, and paginates read-onl
   await page.getByLabel('Result').selectOption('');
   await page.getByLabel('Date From').fill('');
   await page.getByLabel('Date To').fill('');
-  await search.fill(`Audit Actor ${marker} 7`);
-  await expect(page.locator('tbody tr')).toHaveCount(1);
+  await searchAndWait(`Audit Actor ${marker} 7`);
   await expect(page.locator('tbody tr').first()).toContainText(`Audit Actor ${marker} 7`);
-  await search.fill(`Audit Target ${marker} 4`);
   await expect(page.locator('tbody tr')).toHaveCount(1);
+  await searchAndWait(`Audit Target ${marker} 4`);
   await expect(page.locator('tbody tr').first()).toContainText(`Audit Target ${marker} 4`);
+  await expect(page.locator('tbody tr')).toHaveCount(1);
 
   for (const name of ['Edit', 'Delete', 'Clear Logs', 'Delete All', 'Export']) {
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
@@ -74,7 +83,6 @@ test('MFA-authenticated Admin reviews, filters, searches, and paginates read-onl
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });
-
 test('Audit Logs route remains denied to unauthenticated and non-Admin accounts', async ({ browser, page, adminScenario }) => {
   await page.goto('/admin/audit-logs');
   await expect(page).toHaveURL(/\/login(?:\?|$)/);
@@ -85,7 +93,7 @@ test('Audit Logs route remains denied to unauthenticated and non-Admin accounts'
     { account: await adminScenario.createPatient(), login: loginAsPatient },
   ];
   for (const actor of actors) {
-    const context = await browser.newContext({ baseURL: 'http://127.0.0.1:5173' });
+    const context = await browser.newContext({ baseURL: e2eBaseUrl });
     const actorPage = await context.newPage();
     await actor.login(actorPage, actor.account);
     await actorPage.goto('/admin/audit-logs');

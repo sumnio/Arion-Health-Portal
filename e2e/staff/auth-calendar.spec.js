@@ -39,7 +39,7 @@ test('Staff Dashboard shows accurate operational counts and preserves active-que
 
   const upcoming = page.locator('.dashboard-card').filter({ has: page.getByRole('heading', { name: 'Upcoming Appointments' }) });
   await expect(upcoming).toContainText(scheduled.full_name);
-  await expect(upcoming).toContainText('Scheduled / Pending');
+  await expect(upcoming).toContainText('Scheduled');
   await expect(page.getByRole('heading', { name: 'Quick Staff Tasks' })).toHaveCount(0);
   await expect(upcoming.getByRole('link', { name: 'View Full Calendar' })).toHaveAttribute('href', '/staff/calendar');
   assertBrowserClean();
@@ -69,7 +69,7 @@ test('Staff session, dashboard, atomic Confirm Arrival, persistence, and logout 
   await expect(page.getByText(patient.full_name)).toBeVisible();
   await page.getByRole('button', { name: new RegExp(patient.full_name) }).click();
   await expect(page.getByRole('definition').filter({ hasText: doctor.display_name })).toBeVisible();
-  await expect(page.locator('.calendar-details').getByText('Pending', { exact: true })).toBeVisible();
+  await expect(page.locator('.calendar-details .calendar-badges').getByText('Scheduled', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Confirm Arrival' }).click();
   await expect(page.getByText('Arrival confirmed. Patient added to the active queue.', { exact: true })).toBeVisible();
   const arrived = await Appointment.findById(appointment.appointmentId).lean();
@@ -84,8 +84,8 @@ test('Staff session, dashboard, atomic Confirm Arrival, persistence, and logout 
   await page.reload();
   await expect(page.getByText(patient.full_name)).toBeVisible();
   await page.getByRole('button', { name: new RegExp(patient.full_name) }).click();
-  await expect(page.locator('.calendar-details').getByText('Confirmed', { exact: true })).toBeVisible();
-  await expect(page.getByRole('definition').filter({ hasText: 'Arrived / Confirmed' })).toBeVisible();
+  await expect(page.locator('.calendar-details .calendar-badges').getByText('Checked In', { exact: true })).toBeVisible();
+  await expect(page.getByRole('definition').filter({ hasText: 'Checked In' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Confirm Arrival' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Mark No-show' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'View in Appointment Queue' })).toBeVisible();

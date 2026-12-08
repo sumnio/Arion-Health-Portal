@@ -45,6 +45,24 @@ export const adminAccountRepository = {
   async updateStaff(id, updates) { const staff = await Staff.findById(id).lean(); if (!staff) return null; await UserProfile.updateOne({ _id: staff.user_profile_id, role: 'staff' }, { $set: updates }, { runValidators: true }); return this.findStaffById(id); },
   async setStaffStatus(id, status) { const staff = await Staff.findById(id).lean(); if (!staff) return null; await UserProfile.updateOne({ _id: staff.user_profile_id, role: 'staff' }, { $set: { status } }, { runValidators: true }); return this.findStaffById(id); },
   async listPatients({ search, status, page, limit }) { const pattern = new RegExp(escapeRegex(search), 'i'); const phone = phoneRegex(search); const query = search ? { $or: [{ full_name: pattern }, { contact_number: phone ?? pattern }] } : {}; let patients = await Patient.find(query).populate({ path: 'user_profile_id', select: 'display_name contact_number status created_at updated_at role' }).sort({ full_name: 1 }).lean(); patients = patients.filter((item) => status === 'all' || (status === 'no_account' ? !item.user_profile_id : item.user_profile_id?.status === status)); const total = patients.length; return { items: patients.slice((page - 1) * limit, page * limit), total, page, limit }; },
+  async listAccountApprovals({ search = '', status = 'pending_review', page = 1, limit = 10 }) {
+    const pattern = search ? new RegExp(escapeRegex(search), 'i') : null;
+    const query = { approval_status: status, ...(pattern ? { $or: [{ full_name: pattern }, { contact_number: pattern }] } : {}) };
+    const items = await Patient.find(query)
+      .populate({ path: 'user_profile_id', select: 'display_name status' })
+      .sort({ approval_submitted_at: 1, created_at: 1 })
+      .skip((page - 1) * limit).limit(limit).lean();
+    const total = await Patient.countDocuments(query);
+    return { items, total, page, limit };
+  },
+  async decideAccountApproval(patientId, decision, reviewerId, reason) {
+    const patient = await Patient.findOneAndUpdate(
+      { _id: patientId, approval_status: 'pending_review' },
+      { $set: { approval_status: decision, approval_reviewed_at: new Date(), approval_reviewed_by: reviewerId, approval_decision_reason: reason || null } },
+      { new: true },
+    ).populate({ path: 'user_profile_id', select: 'display_name status' }).lean();
+    return patient;
+  },
   async findPatientById(id) { return Patient.findById(id).populate({ path: 'user_profile_id', select: 'display_name contact_number status created_at updated_at role' }).lean(); },
   async setPatientStatus(id, status) { const patient = await Patient.findById(id).lean(); if (!patient) return null; if (!patient.user_profile_id) return { noAccount: true, patient }; await UserProfile.updateOne({ _id: patient.user_profile_id, role: 'patient' }, { $set: { status } }, { runValidators: true }); return this.findPatientById(id); },
 };

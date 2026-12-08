@@ -17,6 +17,15 @@ async function requestReset(page, email) {
   await expect(page.getByText(genericMessage, { exact: true })).toBeVisible();
 }
 
+async function fillRegistrationAddress(page, account) {
+  await expect(page.locator(`#registration-address-region option[value="${account.address.region_code}"]`)).toHaveCount(1);
+  await page.locator('#registration-address-region').selectOption(account.address.region_code);
+  await expect(page.locator(`#registration-address-area option[value="ind:${account.address.city_municipality_code}"]`)).toHaveCount(1);
+  await page.locator('#registration-address-area').selectOption(`ind:${account.address.city_municipality_code}`);
+  await page.locator('#registration-address-barangay_code').selectOption(account.address.barangay_code);
+  await page.locator('#registration-address-line').fill(account.address.address_line);
+}
+
 async function latestResetUrl(request, email) {
   const response = await request.get(`${e2eApiUrl}/api/e2e/email-capture/latest`, {
     params: { recipient: email, type: 'password_reset' },
@@ -116,6 +125,7 @@ test('unverified Patient stays in email verification after resetting the passwor
     await page.getByLabel('Phone Number').fill(account.contact_number);
     await page.getByLabel('Date of Birth').fill(account.dob);
     await page.getByLabel('Sex').selectOption(account.sex);
+    await fillRegistrationAddress(page, account);
     await page.getByLabel('Password', { exact: true }).fill(account.password);
     await page.getByLabel('Confirm Password', { exact: true }).fill(account.password);
     await page.getByRole('button', { name: 'Create Account' }).click();

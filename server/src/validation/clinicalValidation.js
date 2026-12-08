@@ -152,14 +152,17 @@ export function validateCertificateCreate(body = {}, { dateIssued } = {}) {
 }
 
 export function validateDoctorAppointmentQuery(query = {}) {
-  validateQueryKeys(query, new Set(['date', 'patient_id']));
+  validateQueryKeys(query, new Set(['date', 'patient_id', 'directory']));
   if (query.date != null && (Array.isArray(query.date) || typeof query.date !== 'string')) {
     throw httpError(400, 'INVALID_QUERY', 'date must be a single YYYY-MM-DD value.');
   }
   if (query.patient_id != null && (Array.isArray(query.patient_id) || typeof query.patient_id !== 'string')) {
     throw httpError(400, 'INVALID_QUERY', 'patient_id must be a single identifier.');
   }
-  return { date: query.date, patient_id: query.patient_id };
+  if (query.directory != null && query.directory !== 'true' && query.directory !== 'false') {
+    throw httpError(400, 'INVALID_QUERY', 'directory must be true or false.');
+  }
+  return { date: query.date, patient_id: query.patient_id, directory: query.directory === 'true' };
 }
 
 function scalar(value, field) {

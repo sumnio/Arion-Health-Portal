@@ -22,6 +22,7 @@ export function createRequireAuth({ tokens, service }) {
         display_name: profile.display_name,
         role: profile.role,
         status: profile.status,
+        approval_status: profile.approval_status,
       };
       next();
     } catch (error) {

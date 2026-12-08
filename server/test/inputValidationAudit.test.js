@@ -27,6 +27,7 @@ const validRegistration = {
   contact_number: '09170000000',
   dob: '1990-01-15',
   sex: 'female',
+  address: { region_code: '1300000000', city_municipality_code: '1381300000', barangay_code: '1381300001', address_line: '123 Test Street' },
 };
 
 test('shared validation rejects nested objects, oversized text, and unsupported query fields', () => {
@@ -86,13 +87,13 @@ test('registration, Patient profile, and Staff walk-in validators share canonica
   assert.equal(registration.emergency_contact_number, '09998887777');
   assert.equal(validatePatientProfilePatch({ contact_number: '0917 123 4567' }).contact_number, '09171234567');
   assert.equal(validatePatientProfilePatch({ emergency_contact_number: '' }).emergency_contact_number, null);
-  const walkIn = validateWalkInPatient({ full_name: 'Walk-in Patient', dob: '1985-02-10', sex: 'female', contact_number: '0917 555 0123', emergency_contact_number: '' });
+  const walkIn = validateWalkInPatient({ full_name: 'Walk-in Patient', dob: '1985-02-10', sex: 'female', contact_number: '0917 555 0123', address: { region_code: '1300000000', city_municipality_code: '1381300000', barangay_code: '1381300001', address_line: '123 Test Street' }, emergency_contact_number: '' });
   assert.equal(walkIn.contact_number, '09175550123');
   assert.equal(walkIn.emergency_contact_number, null);
   for (const contact_number of ['0917123', '091712345678', '08171234567', '0917abc4567']) {
     assert.throws(() => validateRegistration({ ...validRegistration, contact_number }), error => error.code === 'INVALID_INPUT');
     assert.throws(() => validatePatientProfilePatch({ contact_number }), error => error.code === 'INVALID_INPUT');
-    assert.throws(() => validateWalkInPatient({ full_name: 'Walk-in Patient', dob: '1985-02-10', sex: 'female', contact_number }), error => error.status === 400);
+    assert.throws(() => validateWalkInPatient({ full_name: 'Walk-in Patient', dob: '1985-02-10', sex: 'female', contact_number, address: { region_code: '1300000000', city_municipality_code: '1381300000', barangay_code: '1381300001', address_line: '123 Test Street' } }), error => error.status === 400);
   }
 });
 
@@ -155,6 +156,7 @@ test('walk-in Patient validation accepts approved allergies and enforces collect
     dob: '1985-02-10',
     sex: 'female',
     contact_number: '09175550123',
+    address: { region_code: '1300000000', city_municipality_code: '1381300000', barangay_code: '1381300001', address_line: '123 Test Street' },
     allergies: ['Penicillin'],
   });
   assert.deepEqual(patient.allergies, ['Penicillin']);
@@ -166,6 +168,7 @@ test('walk-in Patient validation accepts approved allergies and enforces collect
       dob: '1985-02-10',
       sex: 'female',
       contact_number: '09175550123',
+      address: { region_code: '1300000000', city_municipality_code: '1381300000', barangay_code: '1381300001', address_line: '123 Test Street' },
       allergies: Array.from({ length: INPUT_LIMITS.allergies + 1 }, () => 'None'),
     }),
     error => error.status === 400,

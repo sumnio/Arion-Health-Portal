@@ -13,6 +13,7 @@ function iso(value) { return value ? new Date(value).toISOString() : null; }
 function duplicateKey(error) { return error?.code === 11000; }
 function normalizedName(value) { return String(value ?? '').trim().replace(/\s+/g, ' ').toLowerCase(); }
 function dateOnly(value) { return value ? new Date(value).toISOString().slice(0, 10) : null; }
+function addressText(value) { return value && typeof value === 'object' ? [value.address_line, value.barangay_name, value.city_municipality_name, value.province_name, value.region_name].filter(Boolean).join(', ') : value ?? null; }
 function maskPhone(value) {
   const digits = String(value ?? '').replace(/\D/g, '');
   if (!digits) return null;
@@ -23,6 +24,25 @@ function maskEmail(value) {
   const separator = normalized.indexOf('@');
   if (separator < 1) return null;
   return `${normalized[0]}***${normalized.slice(separator)}`;
+}
+function portalInvitationView(item) {
+  const latest = item.latest_invitation ?? null;
+  const status = item.invitation_status ?? 'unknown';
+  const hasAccount = Boolean(item.user_profile_id);
+  return {
+    id: id(item), patient_id: id(item), patient_name: item.full_name,
+    masked_email: maskEmail(latest?.email ?? item.portal_email), status,
+    portal_account_status: hasAccount ? (item.account_status ?? 'active') : 'not_created',
+    latest_sent_at: iso(latest?.sent_at),
+    invitation_created_at: iso(latest?.created_at),
+    expires_at: iso(latest?.expires_at),
+    actions: {
+      send: status === 'not_sent' && !hasAccount,
+      resend: ['sent', 'expired', 'unknown'].includes(status) && !hasAccount,
+      retry: status === 'failed' && !hasAccount,
+      view: true,
+    },
+  };
 }
 function priorityAuditView(item) {
   return {
@@ -44,7 +64,7 @@ function patientView(item, date) {
   const pwdVerificationStatus = item?.pwd_verification?.status ?? 'not_submitted';
   const hasAccount = Boolean(item.user_profile_id);
   const invitationSent = !hasAccount && item.portal_email && item.portal_invitation_expires_at && new Date(item.portal_invitation_expires_at) > new Date();
-  return { id: id(item), full_name: item.full_name, email: item.account_email ?? item.portal_email ?? null, contact_number: item.contact_number, dob: new Date(item.dob).toISOString().slice(0, 10), age, sex: item.sex, address: item.address ?? null, is_pwd: pwdVerificationStatus === 'verified', pwd_verification_status: pwdVerificationStatus, is_senior: age >= 60, has_portal_account: hasAccount, portal_status: hasAccount ? 'Active' : invitationSent ? 'Invitation Sent' : 'No Account' };
+  return { id: id(item), full_name: item.full_name, email: item.account_email ?? item.portal_email ?? null, contact_number: item.contact_number, dob: new Date(item.dob).toISOString().slice(0, 10), age, sex: item.sex, address: addressText(item.address), is_pwd: pwdVerificationStatus === 'verified', pwd_verification_status: pwdVerificationStatus, is_senior: age >= 60, has_portal_account: hasAccount, portal_status: hasAccount ? 'Active' : invitationSent ? 'Invitation Sent' : 'No Account' };
 }
 function patientSearchView(item, lastVisitAt = null) {
   const hasAccount = Boolean(item.user_profile_id);
@@ -175,6 +195,23 @@ export function createStaffOperationsService({ repository, clinic, bookingAvaila
       }
       return patients.map(item => patientSearchView(item, lastVisitByPatient.get(id(item)) ?? null));
     },
+    async portalInvitations(filters) {
+      const result = await repository.listPortalInvitations({ ...filters, now: now() });
+      const counts = Object.fromEntries((result.summary ?? []).map(item => [item._id, item.count]));
+      const total = Object.values(counts).reduce((sum, value) => sum + value, 0);
+      const limit = filters.limit ?? 10;
+      return {
+        items: (result.items ?? []).map(portalInvitationView),
+        page: filters.page, limit, total,
+        page_count: Math.max(1, Math.ceil(total / limit)),
+        summary: {
+          total_eligible: total,
+          pending: (counts.sent ?? 0) + (counts.unknown ?? 0),
+          claimed: counts.claimed ?? 0,
+          needing_action: (counts.not_sent ?? 0) + (counts.expired ?? 0) + (counts.failed ?? 0),
+        },
+      };
+    },
     async walkInDuplicateReview(body) {
       const input = validateWalkInPatient(body, now());
       const accountConflict = input.portal_email ? await repository.findAuthAccountByEmail(input.portal_email) : null;
@@ -202,7 +239,11 @@ export function createStaffOperationsService({ repository, clinic, bookingAvaila
       validateObjectId(patientId, 'patientId');
       const current = now();
       const input = validateWalkInAppointment(body, current, clinic.timeZone);
-      if (!(await repository.findPatientById(patientId))) throw httpError(404, 'PATIENT_NOT_FOUND', 'Patient was not found.');
+      const patient = await repository.findPatientById(patientId);
+      if (!patient) throw httpError(404, 'PATIENT_NOT_FOUND', 'Patient was not found.');
+      if (['pending_review', 'rejected'].includes(patient.approval_status)) {
+        throw httpError(403, 'ACCOUNT_APPROVAL_REQUIRED', 'Appointments cannot be created for a Patient account pending approval.');
+      }
       if (!(await repository.doctorExists(input.doctor_id))) throw httpError(404, 'DOCTOR_NOT_FOUND', 'Doctor was not found.');
       if (input.source_medical_record_id) {
         const record = await repository.findFollowUpRecordForPatient(input.source_medical_record_id, patientId);
@@ -242,6 +283,10 @@ export function createStaffOperationsService({ repository, clinic, bookingAvaila
       const email = body.email == null ? patient.portal_email : String(body.email).trim().toLowerCase();
       if (!email) throw httpError(400, 'EMAIL_REQUIRED', 'An email address is required to send an invitation.');
       return portalInvitations.issue(patientId, email);
+    },
+    async portalInvitationAction(patientId, { action = 'resend', email } = {}) {
+      if (!['send', 'resend', 'retry'].includes(action)) throw httpError(400, 'INVALID_INVITATION_ACTION', 'Unsupported portal invitation action.');
+      return this.resendPortalInvitation(patientId, { email });
     },
     async checkIn(appointmentId) {
       validateObjectId(appointmentId, 'appointmentId');

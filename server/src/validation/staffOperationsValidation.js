@@ -4,12 +4,14 @@ import { addDays, appointmentLocalParts, clinicDate, SLOT_TIME_PATTERN } from '.
 import { validateObjectId } from './appointmentValidation.js';
 import { boundedText, INPUT_LIMITS, queryInteger, queryText, rejectUnknownFields, validateQueryKeys } from './inputValidation.js';
 import { validatePhilippineMobile } from './phoneValidation.js';
+import { validateStructuredAddress } from '../services/addressGeographyService.js';
 
 const patientFields = new Set(['full_name', 'email', 'contact_number', 'dob', 'sex', 'address', 'emergency_contact_name', 'emergency_contact_number', 'emergency_contact_relationship', 'allergies', 'duplicate_confirmation']);
 const appointmentFields = new Set(['doctor_id', 'appointment_at', 'visit_type', 'reason', 'priority', 'source_medical_record_id']);
 export const STAFF_HISTORY_RANGES = Object.freeze(['today', 'last_7_days', 'last_30_days', 'this_month', 'custom']);
 export const STAFF_HISTORY_STATUSES = Object.freeze(['completed', 'cancelled', 'no_show']);
 export const STAFF_HISTORY_PAGE_SIZE = 10;
+export const PORTAL_INVITATION_STATUSES = Object.freeze(['all', 'not_sent', 'sent', 'claimed', 'expired', 'failed', 'unknown']);
 
 function bodyObject(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw httpError(400, 'INVALID_INPUT', 'Request body must be an object.');
@@ -40,7 +42,7 @@ export function validateWalkInPatient(body = {}, now = new Date()) {
   return {
     user_profile_id: null, full_name: text(body.full_name, 'full_name', false, INPUT_LIMITS.name).replace(/\s+/g, ' '), contact_number: contact,
     portal_email: body.email == null || String(body.email).trim() === '' ? null : (() => { const value = String(body.email).trim().toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) || value.length > 254) throw httpError(400, 'INVALID_EMAIL', 'email must be a valid email address.'); return value; })(),
-    dob, sex, address: text(body.address, 'address', true, INPUT_LIMITS.address),
+    dob, sex, address: validateStructuredAddress(body.address),
     emergency_contact_name: text(body.emergency_contact_name, 'emergency_contact_name', true, INPUT_LIMITS.name),
     emergency_contact_number: emergencyNumber,
     emergency_contact_relationship: text(body.emergency_contact_relationship, 'emergency_contact_relationship', true, INPUT_LIMITS.name),
@@ -88,6 +90,22 @@ export function validateStaffAppointmentsQuery(query = {}) {
   validateQueryKeys(query, new Set(['date']));
   if (query.date != null && (Array.isArray(query.date) || typeof query.date !== 'string')) throw httpError(400, 'INVALID_QUERY', 'date must be a single YYYY-MM-DD value.');
   return query.date;
+}
+
+export function validatePortalInvitationsQuery(query = {}) {
+  validateQueryKeys(query, new Set(['search', 'status', 'page']));
+  const search = queryText(query.search, 'search', { max: 80 });
+  const status = scalar(query.status, 'status') || 'all';
+  if (!PORTAL_INVITATION_STATUSES.includes(status)) throw httpError(400, 'INVALID_QUERY', 'status is not supported.');
+  return { search, status, page: queryInteger(query.page, 'page', { defaultValue: 1, max: 100000 }), limit: 10 };
+}
+
+export function validatePortalInvitationAction(body = {}) {
+  bodyObject(body); rejectUnknown(body, new Set(['action', 'email']));
+  const action = body.action == null ? 'resend' : String(body.action);
+  if (!['send', 'resend', 'retry'].includes(action)) throw httpError(400, 'INVALID_INVITATION_ACTION', 'Unsupported portal invitation action.');
+  if (body.email != null && (typeof body.email !== 'string' || body.email.trim().length > 254)) throw httpError(400, 'INVALID_EMAIL', 'email must be valid.');
+  return { action, email: body.email?.trim().toLowerCase() || undefined };
 }
 
 function scalar(value, field) {

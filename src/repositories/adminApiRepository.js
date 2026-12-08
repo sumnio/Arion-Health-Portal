@@ -30,6 +30,9 @@ export function createAdminApiRepository(client = apiClient) {
     async getPatient(id) { return (await request(`/api/admin/patients/${encodeURIComponent(id)}`)).patient; },
     async deactivatePatient(id) { return (await request(`/api/admin/patients/${encodeURIComponent(id)}/deactivate`, { method: 'PATCH' })).patient; },
     async reactivatePatient(id) { return (await request(`/api/admin/patients/${encodeURIComponent(id)}/reactivate`, { method: 'PATCH' })).patient; },
+    async getAccountApprovals(params = {}) { return (await request(`/api/admin/account-approvals${queryString(params)}`)).approvals; },
+    async approveAccount(id, payload = {}) { return (await request(`/api/admin/account-approvals/${encodeURIComponent(id)}/approve`, { method: 'PATCH', body: payload })).approval; },
+    async rejectAccount(id, payload = {}) { return (await request(`/api/admin/account-approvals/${encodeURIComponent(id)}/reject`, { method: 'PATCH', body: payload })).approval; },
     async getAuditLogs(params = {}) { return request(`/api/admin/audit-logs${queryString(params)}`); },
   };
 }

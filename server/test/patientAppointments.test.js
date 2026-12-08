@@ -282,7 +282,7 @@ test('Patient can read only the profile linked to the authenticated UserProfile'
 test('Patient can update approved own profile fields, including DOB, sex, and allergies', async () => {
   const { app, cookie } = createContext();
   await withServer(app, async (url) => {
-    const response = await request(url, '/api/patient/profile', { method: 'PATCH', cookie: cookie(ids.patientProfile), body: { full_name: 'Alex Updated', dob: '1991-02-20', sex: 'male', address: 'Quezon City', allergies: ['Penicillin', 'Peanuts'] } });
+  const response = await request(url, '/api/patient/profile', { method: 'PATCH', cookie: cookie(ids.patientProfile), body: { full_name: 'Alex Updated', dob: '1991-02-20', sex: 'male', address: { region_code: '1300000000', city_municipality_code: '1381300000', barangay_code: '1381300001', address_line: '123 Test Street' }, allergies: ['Penicillin', 'Peanuts'] } });
     const body = await response.json();
     assert.equal(response.status, 200);
     assert.equal(body.patient.full_name, 'Alex Updated');

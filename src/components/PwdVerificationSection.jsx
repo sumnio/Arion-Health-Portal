@@ -15,7 +15,7 @@ function validate(frontDocument, backDocument) {
   return errors;
 }
 
-export default function PwdVerificationSection() {
+export default function PwdVerificationSection({ approvalStatus = 'approved' }) {
   const [verification, setVerification] = useState(null);
   const [frontDocument, setFrontDocument] = useState(null);
   const [backDocument, setBackDocument] = useState(null);
@@ -50,6 +50,7 @@ export default function PwdVerificationSection() {
 
   const status = verification?.status ?? 'not_submitted';
   const canSubmit = status === 'not_submitted' || status === 'rejected';
+  const approvalRestricted = approvalStatus === 'pending_review' || approvalStatus === 'rejected';
   return <section className="profile-card pwd-verification-card" aria-labelledby="pwd-verification-heading">
     <div className="pwd-verification-heading">
       <div><h2 id="pwd-verification-heading">PWD Verification</h2><p>Submit clear front and back images of your PWD ID for private clinic verification.</p></div>
@@ -58,7 +59,8 @@ export default function PwdVerificationSection() {
     {message && <p className="profile-message profile-message-error" role="alert">{message}</p>}
     {!verification && !message && <p role="status">Loading verification status…</p>}
     {status === 'rejected' && <div className="pwd-rejection-summary"><p>Your submission could not be verified. Correct the images and submit both sides again.</p>{verification.rejection_reason && <p><strong>Reason:</strong> {verification.rejection_reason}</p>}</div>}
-    {canSubmit && verification && <form onSubmit={submit} noValidate className="pwd-verification-form">
+    {approvalRestricted && <p className="profile-note pwd-approval-note">PWD verification submissions are available after your account has been approved.</p>}
+    {!approvalRestricted && canSubmit && verification && <form onSubmit={submit} noValidate className="pwd-verification-form">
       <p className="profile-note"><strong>Important:</strong> The name printed on the ID must match the name on your Patient profile.</p>
       <div><label htmlFor="pwd-front-document">Front of PWD ID *</label><input ref={frontFileRef} id="pwd-front-document" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" aria-invalid={!!errors.front} onChange={event => { setFrontDocument(event.target.files?.[0] ?? null); setErrors(current => ({ ...current, front: undefined })); }} />{errors.front && <p className="profile-error">{errors.front}</p>}</div>
       <div><label htmlFor="pwd-back-document">Back of PWD ID *</label><input ref={backFileRef} id="pwd-back-document" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" aria-invalid={!!errors.back} onChange={event => { setBackDocument(event.target.files?.[0] ?? null); setErrors(current => ({ ...current, back: undefined })); }} /><p className="profile-note">JPG, JPEG, or PNG only · maximum 5 MB per image.</p>{errors.back && <p className="profile-error">{errors.back}</p>}</div>

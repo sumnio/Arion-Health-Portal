@@ -18,6 +18,7 @@ function presentPatient(patient) {
     emergency_contact_number: patient.emergency_contact_number ?? null,
     emergency_contact_relationship: patient.emergency_contact_relationship ?? null,
     allergies: [...(patient.allergies ?? [])],
+    approval_status: patient.approval_status ?? 'approved',
   };
 }
 
@@ -36,13 +37,16 @@ export function createPatientService({ repository }) {
     },
 
     async updateOwnProfile(userProfileId, body) {
-      await resolveOwn(userProfileId);
+      const patient = await resolveOwn(userProfileId);
+      if (['pending_review', 'rejected'].includes(patient.approval_status)) {
+        throw httpError(403, 'ACCOUNT_APPROVAL_REQUIRED', 'Profile details cannot be changed until the account is approved.');
+      }
       const updates = validatePatientProfilePatch(body);
-      const patient = await repository.updateByUserProfileId(userProfileId, updates);
-      if (!patient) {
+      const updatedPatient = await repository.updateByUserProfileId(userProfileId, updates);
+      if (!updatedPatient) {
         throw httpError(404, 'PATIENT_PROFILE_NOT_FOUND', 'Patient profile was not found.');
       }
-      return presentPatient(patient);
+      return presentPatient(updatedPatient);
     },
 
     async resolveOwnPatient(userProfileId) {

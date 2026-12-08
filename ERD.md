@@ -1,5 +1,9 @@
 # Arion Health Portal - Revised ERD
 
+## v3.0.6 relationship summary
+
+The logical model retains four role projections over `UserProfile`, credential and MFA state in authentication entities, nullable `Patient.user_profile_id` for legitimate walk-ins, Doctor/Staff one-to-one profile links, Patient-owned appointments and records, Doctor-owned availability, and append-only invitations, notifications, audit events, PWD reviews, supporting documents, and private GridFS files. Approval, invitation, and address additions are backward-compatible and do not merge or delete Patient records.
+
 ## v1.2.9 identity reuse and invitation concurrency
 
 No entity or relationship is added. Returning-Patient search resolves the existing Patient and new appointments keep referencing that same `Patient.id`. Duplicate review never merges Patient nodes. A unique partial `Patient.portal_email` index protects unclaimed email identity, while `AuthAccount.email` remains unique for active credentials. Transactional invitation replacement leaves at most one current unused invitation and preserves the existing Patient-to-PortalInvitation and Patient-to-UserProfile relationships.
@@ -915,3 +919,25 @@ AuditLog -> safe target reference (target_type + target_id; no polymorphic datab
 `AuditLog` is an append-only evidence collection, not a clinical relationship or authorization source. An actor snapshot identifies who performed an important action while the target fields identify only the affected entity through safe labels/IDs. Failed authentication may have no actor relationship. Audit entries never copy passwords, OTP/TOTP material, tokens, secrets, raw PWD images, diagnoses, Doctor notes, prescription details/attachments, certificate clinical content, supporting-document data, or invitation/reset/verification tokens.
 
 Only an active MFA-authenticated Admin may read the safe projection through the paginated API. Admin cannot create, update, delete, or clear audit entries. There is no automatic retention edge or TTL index until an approved retention policy exists. Audit write failure is best-effort and cannot roll back the already completed domain relationship change.
+
+# Structured address relationships (v3.0.1)
+
+# Portal invitation relationships (v3.0.3)
+
+```text
+Patient 1 ─── 0..many PortalInvitation
+PortalInvitation ─── 0..1 claimed UserProfile
+```
+
+Invitation history is operational, not clinical. Staff status projections derive the latest safe state without exposing token/OTP hashes. Delivery metadata is additive and nullable for legacy compatibility.
+
+```text
+Patient 1 ─── 0..1 structured PSGC address
+Patient 1 ─── 0..many AuditLog (address update events)
+```
+
+The address is embedded in Patient rather than a separate user-editable table. PSGC reference data is versioned application data; Doctors receive only city/municipality and Admin receives no address fields.
+
+## Appointment workflow status (v3.0.4)
+
+The Appointment entity keeps its existing `status` enum and nullable `check_in_at` field. Scheduled and Checked In are derived labels, not new columns or relationships. A `confirmed` appointment becomes Checked In only after Staff records arrival; only then may the existing Doctor queue expose it as active. No ERD or migration change is required.

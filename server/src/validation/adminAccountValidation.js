@@ -2,6 +2,7 @@ import { httpError } from '../utils/httpError.js';
 import { validateObjectId } from './appointmentValidation.js';
 import { boundedText, INPUT_LIMITS, queryInteger, queryText, validateQueryKeys } from './inputValidation.js';
 import { validatePhilippineMobile } from './phoneValidation.js';
+import { validatePasswordPolicy } from './passwordPolicy.js';
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const doctorCreateFields = new Set(['email', 'password', 'display_name', 'contact_number', 'specialty', 'license_number', 'ptr_number']);
@@ -15,7 +16,7 @@ function unknown(body, allowed) { const key = Object.keys(body).find((item) => !
 function fieldLimit(field) { if (field === 'display_name') return INPUT_LIMITS.name; if (field === 'contact_number') return INPUT_LIMITS.contact; return INPUT_LIMITS.shortText; }
 function required(value, field) { return boundedText(value, field, fieldLimit(field)); }
 function email(value) { const result = boundedText(value, 'email', INPUT_LIMITS.email).toLowerCase(); if (!emailPattern.test(result)) throw httpError(400, 'VALIDATION_ERROR', 'email must be valid.'); return result; }
-function password(value) { if (typeof value !== 'string' || value.length < 8 || value.length > INPUT_LIMITS.password) throw httpError(400, 'VALIDATION_ERROR', `password must be from 8 through ${INPUT_LIMITS.password} characters.`); return value; }
+function password(value) { if (typeof value === 'string' && value.length > INPUT_LIMITS.password) throw httpError(400, 'VALIDATION_ERROR', `password must not exceed ${INPUT_LIMITS.password} characters.`); return validatePasswordPolicy(value, { code: 'VALIDATION_ERROR' }); }
 function page(query = {}) { return { page: queryInteger(query.page, 'page', { defaultValue: 1, max: 1_000_000 }), limit: queryInteger(query.limit, 'limit', { defaultValue: 10, max: 50 }) }; }
 
 export function validateAdminId(value, field) { return validateObjectId(value, field); }

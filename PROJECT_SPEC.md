@@ -1,5 +1,9 @@
 # Arion Health Portal
 
+## v3.0.6 frozen implementation scope
+
+The current system is a React/Vite/JavaScript frontend with Tailwind styling and a Node.js/Express/Mongoose backend using MongoDB Atlas. Patient, Doctor, Staff, and Admin roles are enforced by server-side authorization; Admin access requires password verification followed by mandatory TOTP MFA. The implemented scope includes appointment scheduling and queue/check-in operations, clinical records, optional prescriptions, certificates, PWD verification, walk-in registration and secure portal claiming, notifications, privacy-safe email/SMS adapters, and a session-only chatbot. Historical and current security restrictions are documented in the handoff and UAT report; live provider delivery and production operations remain release prerequisites.
+
 ## v1.2.22 Admin Audit Logs UI
 
 The Admin portal now includes **Audit Logs** at `/admin/audit-logs`. The page reuses the existing Admin route guard, so only an active Admin who has completed MFA may open it. Patient, Doctor, Staff, incomplete-MFA, inactive, and unauthenticated sessions receive no audit access.
@@ -1093,3 +1097,46 @@ Arion stores important security, account, operational, and clinical-action metad
 `GET /api/admin/audit-logs` is read-only and requires an active, fully MFA-authenticated Admin session. It returns newest-first server pagination with 10 records by default and a hard maximum of 50. Supported filters are date range, actor role, category, action, result, bounded actor search, and bounded safe target identifier/display search. There is no create, update, delete, or clear Admin endpoint and no automatic retention/deletion policy until an approved policy exists.
 
 Audit persistence is best-effort. A completed appointment, schedule, PWD, clinical, certificate, account, or invitation action is not rolled back if its audit write fails; only privacy-safe server diagnostics are emitted. This foundation adds no Admin Audit Logs page and was not deployed.
+
+# v3.0.1 Structured Patient Address
+
+New Patient registration and new Staff walk-in registration require a complete Philippine address selected from the pinned PSA-based PSGC 2026-Q2 dataset. The server validates the hierarchy and stores canonical region, province (when applicable), city/municipality, barangay, and address-line values. Existing legacy text addresses remain readable. Patients may view and update their own address; Staff can collect and view walk-in addresses but has no edit API. Doctors receive only the authorized Patient city/municipality; Admin projections exclude address fields. Successful Patient address updates create a privacy-safe `PATIENT_ADDRESS_UPDATED` audit event.
+
+# v3.0.2 Centralized Password Policy
+
+# v3.0.3 Staff Portal Invitations
+
+Staff have a dedicated `/staff/portal-invitations` page for walk-in Patient portal access. It provides server-side search, status filtering, pagination, summary counts, Manila-local timestamps, masked email addresses, and Staff Patient Details links. Supported states are Not Sent, Sent, Claimed, Expired, Failed, and Unknown; legacy rows without delivery metadata remain readable as Unknown.
+
+The Staff-only API is `GET /api/staff/portal-invitations` plus `POST /api/staff/portal-invitations/:patientId/action` with `send`, `resend`, or `retry`. Actions require confirmation and reuse the secure token/OTP flow without exposing token material. Delivery acceptance records `sent_at`; provider failure records `failed_at` and invalidates the invitation without rolling back the Patient or appointment. No migration, production-data change, deployment, or permission expansion was introduced.
+
+# v3.0.4 Appointment Workflow and Status Clarification
+
+Patient booking reserves the selected slot immediately and presents the appointment as **Scheduled**. No manual Staff approval is required. The existing persisted values remain `pending`, `confirmed`, `completed`, `cancelled`, and `no_show`; presentation maps pending or unchecked confirmed appointments to Scheduled, confirmed appointments with a valid check-in timestamp to Checked In, and terminal values to Completed, Cancelled, or No Show. Terminal status always takes precedence over an old check-in timestamp.
+
+Staff continues to use **Confirm Arrival** for the physical arrival operation. That existing operation records the server check-in timestamp and makes the appointment eligible for the existing Doctor queue and priority rules. Scheduled, unchecked appointments never enter the active queue. Doctor completion still requires the authorized checked-in appointment and its Medical Record. Cancellation, rescheduling, no-show, follow-up, unavailability, notification, and SMS behavior continue to use the existing internal statuses and transition rules. No database migration or new persisted status was introduced.
+
+New and replaced passwords must contain at least 12 Unicode characters, one uppercase letter, one lowercase letter, one number, and one non-whitespace special character. Passwords are limited to 72 UTF-8 bytes to match bcrypt's effective input limit; they are never trimmed or silently truncated. The backend validator is authoritative for Patient registration, password reset, walk-in portal claims, and Admin Doctor/Staff creation and password replacement. Existing password hashes remain valid for login and are not forced through the new creation policy. Public password forms provide live, accessible requirement feedback. No schema or hashing-architecture change was introduced.
+# v3.0.5 conditional account approval
+
+### v3.0.5 final verification and closure
+
+The Staff Doctors browser regression was a test synchronization defect, not a directory or authorization defect. The focused journey waits for the rendered Doctor count and passed three consecutive isolated runs. Conditional approval concurrency is covered by six HTTP integration scenarios in `server/test/accountApprovalConcurrency.test.js` against `arion_health_e2e` with mocked email delivery and two application instances. The scenarios cover duplicate name+DOB and phone+DOB registrations, legitimate name-only and phone-only sharing, duplicate email creation, same-account OTP races, and potentially duplicate-account verification.
+
+Protection uses the registration transaction, the unique `AuthAccount.email` index, atomic one-time verification challenge consumption, and post-verification duplicate re-evaluation followed by a pending-only approval update. Duplicate identity signals are not unique database keys, so separate Patients remain distinct and can be manually reviewed. No migration or lock collection was introduced. The local test does not replace independent multi-process production load testing.
+
+Final regression totals are 730 backend passed, 237 frontend passed, and 116 Playwright passed, with zero failures, skips, retries, or flaky tests. The production build succeeded, both dependency audits reported zero vulnerabilities, and `git diff --check` passed. Mobile approval evidence is in `artifacts/v3.0.5-screenshots/`; only `arion_health_e2e` was used.
+
+Manual UAT remains required before v3.0.6 for actual email/SMS providers, chatbot behavior, responsive layouts, Admin MFA, role boundaries, walk-in invitation/claim, appointment/queue transitions, and privacy boundaries for records, prescriptions, and certificates.
+
+### v3.0.6 Phase 1 manual-UAT environment
+
+Manual UAT uses the separate `arion_health_uat` database. It is not an E2E database, is never reset by the Playwright runner or application startup, and must not overlap `arion_health_preview` or `arion_health_production`. `.env.uat.example` and `server/.env.uat.example` document the local profile; UAT keeps fake email delivery, disabled SMS scheduling, and disabled external AI. `server/scripts/seedManualUat.js` is guarded by the exact UAT database name, uses the centralized password policy, and seeds synthetic Admin, Staff, Doctor, Patient, Doctor availability, and published-slot data without printing credentials. Owner approval is required for any destructive UAT reset.
+
+The owner starts the backend with `cd server; node --env-file=.env.uat.local src/server.js` and the frontend with `npm run dev -- --mode uat --port 5173 --strictPort`. The Admin completes normal TOTP enrollment on first login. Real Resend/UniSMS delivery is not enabled in Phase 1; provider testing belongs to a separately approved UAT step. Phase 1 prepares the environment only and does not claim that owner-led manual workflows have passed.
+
+UAT messages use the fake provider and may be inspected only through the development-only `GET /api/e2e/email-capture/latest?recipient=<synthetic-email>&type=<type>` route with the ignored `x-e2e-capture-key` value from `server/.env.uat.local`. Supported message types are registration verification, password reset, portal invitation/claim verification, appointment rescheduling, and appointment-needs-reschedule. The route requires `NODE_ENV=development`, `EMAIL_PROVIDER=fake`, and `UAT_EMAIL_CAPTURE_KEY`; Preview and Production never mount it. It returns only matching synthetic code/link metadata and does not expose secrets or unrelated messages.
+
+Phase 1 local verification seeded `arion_health_uat` with the documented synthetic roles and schedules, confirmed HTTP 200 health/public responses, verified Staff/Doctor/Patient logins, confirmed the Admin first-login response is `MFA_SETUP_REQUIRED`, and captured a password-reset message without sending real email or SMS.
+
+Potential duplicate online registrations remain usable for login, profile, records, security, and logout but cannot create appointments until an MFA-authenticated Admin approves them. The booking service is authoritative and returns `ACCOUNT_APPROVAL_REQUIRED`; no slot, reminder, or booking notification is created on rejection. Admin review exposes only bounded identity fields and never merges Patient records. Legacy Patients without approval metadata remain approved, while every new registration initializes approval explicitly. Secure OTP-based walk-in claims preserve the existing Patient and explicitly set it approved.

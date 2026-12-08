@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { Appointment, AppointmentPriorityAudit, AuthAccount, Doctor, MedicalRecord, Patient } from '../models/index.js';
+import { Appointment, AppointmentPriorityAudit, AuthAccount, Doctor, MedicalRecord, Patient, PortalInvitation } from '../models/index.js';
 
 const doctorPopulation = { path: 'doctor_id', select: 'specialty user_profile_id', populate: { path: 'user_profile_id', select: 'display_name' } };
 const pwdVerificationPopulation = { path: 'pwd_verification', select: 'patient_id status' };
@@ -16,6 +16,49 @@ function flexiblePhoneRegex(value, anchored = false) {
 }
 
 export const staffOperationsRepository = {
+  async listPortalInvitations({ search = '', status = 'all', page = 1, limit = 10, now = new Date() }) {
+    const pipeline = [
+      ...(search ? [{ $match: { full_name: { $regex: escapeRegex(search), $options: 'i' } } }] : []),
+      { $lookup: { from: PortalInvitation.collection.name, localField: '_id', foreignField: 'patient_id', as: 'invitation_history' } },
+      { $match: { $or: [{ portal_email: { $type: 'string', $ne: '' } }, { $expr: { $gt: [{ $size: '$invitation_history' }, 0] } }] } },
+      { $lookup: { from: 'user_profiles', localField: 'user_profile_id', foreignField: '_id', as: 'portal_profile' } },
+      { $set: {
+        latest_invitation: { $arrayElemAt: [{ $sortArray: { input: '$invitation_history', sortBy: { created_at: -1, _id: -1 } } }, 0] },
+        account_status: { $ifNull: [{ $arrayElemAt: ['$portal_profile.status', 0] }, null] },
+      } },
+      { $set: {
+        invitation_status: {
+          $switch: {
+            branches: [
+              { case: { $ne: [{ $ifNull: ['$user_profile_id', null] }, null] }, then: 'claimed' },
+              { case: { $ne: [{ $ifNull: ['$latest_invitation.consumed_at', null] }, null] }, then: 'claimed' },
+              { case: { $eq: [{ $size: '$invitation_history' }, 0] }, then: 'not_sent' },
+              { case: { $eq: ['$latest_invitation.delivery_status', 'failed'] }, then: 'failed' },
+              { case: { $ne: [{ $ifNull: ['$latest_invitation.invalidated_at', null] }, null] }, then: 'unknown' },
+              { case: { $lte: ['$latest_invitation.expires_at', now] }, then: 'expired' },
+              { case: { $eq: ['$latest_invitation.delivery_status', 'sent'] }, then: 'sent' },
+            ],
+            default: 'unknown',
+          },
+        },
+      } },
+      ...(status !== 'all' ? [{ $match: { invitation_status: status } }] : []),
+      { $sort: { 'latest_invitation.created_at': -1, updated_at: -1, _id: -1 } },
+      { $facet: {
+        items: [
+          { $skip: (page - 1) * limit },
+          { $limit: limit },
+          { $project: {
+            _id: 1, full_name: 1, portal_email: 1, user_profile_id: 1, account_status: 1, invitation_status: 1,
+            latest_invitation: { email: 1, expires_at: 1, sent_at: 1, failed_at: 1, delivery_status: 1, created_at: 1 },
+          } },
+        ],
+        summary: [{ $group: { _id: '$invitation_status', count: { $sum: 1 } } }],
+      } },
+    ];
+    const [result] = await Patient.aggregate(pipeline);
+    return { items: result?.items ?? [], summary: result?.summary ?? [] };
+  },
   async listAppointmentsBetween(start, end) {
     return Appointment.find({ appointment_at: { $gte: start, $lt: end } })
       .sort({ appointment_at: 1 })
@@ -58,17 +101,18 @@ export const staffOperationsRepository = {
   async searchPatients(search) {
     const query = search.trim();
     let patients;
-    if (!query) patients = await Patient.find({}).sort({ full_name: 1 }).limit(50).lean();
+    const eligible = { approval_status: { $nin: ['pending_review', 'rejected'] } };
+    if (!query) patients = await Patient.find(eligible).sort({ full_name: 1 }).limit(50).lean();
     else {
       const pattern = new RegExp(escapeRegex(query), 'i');
       const phonePattern = flexiblePhoneRegex(query);
       const accountProfileIds = await AuthAccount.find({ email: pattern }).distinct('user_profile_id');
-      patients = await Patient.find({ $or: [
-        { full_name: pattern },
-        { contact_number: phonePattern ?? pattern },
-        { portal_email: pattern },
-        ...(accountProfileIds.length ? [{ user_profile_id: { $in: accountProfileIds } }] : []),
-      ] }).sort({ full_name: 1 }).limit(50).lean();
+      patients = await Patient.find({ $and: [eligible, { $or: [
+          { full_name: pattern },
+          { contact_number: phonePattern ?? pattern },
+          { portal_email: pattern },
+          ...(accountProfileIds.length ? [{ user_profile_id: { $in: accountProfileIds } }] : []),
+        ] }] }).sort({ full_name: 1 }).limit(50).lean();
     }
     const profileIds = patients.map(item => item.user_profile_id).filter(Boolean);
     const accounts = profileIds.length

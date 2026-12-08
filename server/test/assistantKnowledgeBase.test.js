@@ -28,18 +28,18 @@ test('knowledge base is centralized, deterministic, and exposes internal suggest
   assert.equal(reply('How do I book an appointment?'), reply('How do I book an appointment?'));
 });
 
-test('appointment booking knowledge reflects Patient booking and the 14-day Pending workflow', () => {
+test('appointment booking knowledge reflects Patient booking and the 14-day Scheduled workflow', () => {
   const answer = reply('How do I book an appointment?');
   assert.match(answer, /Book Appointment/);
   assert.match(answer, /14 days/);
-  assert.match(answer, /Pending/);
-  assert.match(answer, /not instantly confirmed/);
+  assert.match(answer, /immediately Scheduled/);
+  assert.match(answer, /Staff confirms arrival/);
   assert.match(answer, /cannot book/);
 });
 
 for (const [status, expected] of [
-  ['Pending', /waiting for clinic confirmation/],
-  ['Confirmed', /clinic has accepted/],
+  ['Pending', /Scheduled means your appointment slot was booked/],
+  ['Confirmed', /Checked In means clinic Staff confirmed your physical arrival/],
   ['Completed', /Doctor finished the consultation workflow/],
   ['Cancelled', /no longer scheduled/],
   ['No-show', /Staff marked an unchecked appointment as unattended/],

@@ -99,7 +99,7 @@ function createContext({ now = NOW, notificationTriggers, smsReminders, portalIn
 }
 async function withServer(app, callback) { const server = app.listen(0, '127.0.0.1'); await new Promise((resolve, reject) => { server.once('listening', resolve); server.once('error', reject); }); try { await callback(`http://127.0.0.1:${server.address().port}`); } finally { await new Promise((resolve) => server.close(resolve)); } }
 function request(base, path, { method = 'GET', cookie, body } = {}) { return fetch(`${base}${path}`, { method, headers: { ...(cookie ? { cookie } : {}), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }); }
-const walkInBody = { full_name: 'New Walk-in', contact_number: '09998887777', dob: '1985-04-12', sex: 'female', address: null, emergency_contact_name: 'Family Contact', emergency_contact_number: '09112223333', emergency_contact_relationship: 'Sibling' };
+const walkInBody = { full_name: 'New Walk-in', contact_number: '09998887777', dob: '1985-04-12', sex: 'female', address: { region_code: '1300000000', city_municipality_code: '1381300000', barangay_code: '1381300001', address_line: '123 Test Street' }, emergency_contact_name: 'Family Contact', emergency_contact_number: '09112223333', emergency_contact_relationship: 'Sibling' };
 const walkInAppointment = { doctor_id: ids.doctor, appointment_at: '2026-09-25T03:00:00.000Z', visit_type: 'general_consultation', reason: 'Walk-in concern', priority: 'normal' };
 
 test('successful Staff workflow transitions invoke only their approved notification triggers', async () => {
@@ -162,6 +162,21 @@ test('successful Staff workflow transitions invoke only their approved notificat
     [ids.doctor, walkInAppointment.appointment_at],
     [ids.doctor, walkInAppointment.appointment_at],
   ]);
+});
+
+test('Staff cannot create an appointment for a pending or rejected portal registration', async () => {
+  for (const approval_status of ['pending_review', 'rejected']) {
+    const c = createContext();
+    const restrictedId = approval_status === 'pending_review' ? 'f00000000000000000000001' : 'f00000000000000000000002';
+    c.patients.set(restrictedId, { ...c.patients.get(ids.patient), _id: restrictedId, user_profile_id: ids.patientProfile, approval_status });
+    await withServer(c.app, async (base) => {
+      const response = await request(base, `/api/staff/patients/${restrictedId}/walk-in-appointments`, {
+        method: 'POST', cookie: c.cookie(ids.staffProfile), body: walkInAppointment,
+      });
+      assert.equal(response.status, 403);
+      assert.equal((await response.json()).error.code, 'ACCOUNT_APPROVAL_REQUIRED');
+    });
+  }
 });
 
 test('Staff walk-in creation reuses authoritative Doctor slot availability', async () => {

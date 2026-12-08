@@ -16,7 +16,7 @@ const doctorPopulation = {
 };
 const patientPopulation = {
   path: 'patient_id',
-  select: 'full_name dob sex contact_number allergies',
+  select: 'full_name dob sex contact_number allergies address',
   populate: { path: 'pwd_verification', select: 'patient_id status' },
 };
 const recordPopulation = [doctorPopulation, patientPopulation, { path: 'appointment_id', select: 'appointment_at status visit_type reason check_in_at' }];
@@ -48,9 +48,13 @@ export const clinicalRepository = {
       .lean();
   },
   async findRecordByAppointmentId(id) { return MedicalRecord.findOne({ appointment_id: id }).lean(); },
-  async listAppointmentsForDoctor(doctorId, { start, end, patientId } = {}) {
+  async listAppointmentsForDoctor(doctorId, { start, end, patientId, directory = false } = {}) {
     const query = { doctor_id: doctorId };
     if (patientId) query.patient_id = patientId;
+    if (directory) {
+      const eligiblePatientIds = await Patient.find({ approval_status: { $nin: ['pending_review', 'rejected'] } }).distinct('_id');
+      query.patient_id = { ...(patientId ? { $eq: patientId } : {}), $in: eligiblePatientIds };
+    }
     if (start && end) query.appointment_at = { $gte: start, $lt: end };
     return Appointment.find(query).sort({ appointment_at: 1 }).populate(patientPopulation).lean();
   },

@@ -1,5 +1,17 @@
 # Arion Health Portal MVP Handoff
 
+## v3.0.7 release preparation status
+
+The owner approved the v3.0.6 local development/UAT sign-off on December 8, 2026. v3.0.7 release-readiness investigation has started in read-only mode. Production deployment, data deletion, migrations, and remote configuration changes are not authorized without separate approval.
+
+## v3.0.6 final handoff
+
+Feature work is frozen after local UAT. The accepted automated baseline is 735 backend, 237 frontend, and 116 Playwright tests passing, with a passing build, zero high-severity audit findings, and a clean diff check. E2E resets are isolated to `arion_health_e2e`; `arion_health_uat` records are preserved. Production and Preview were not accessed during final verification. Owner sign-off remains separate from production release approval.
+
+## v3.0.5 approval coverage — final focused verification
+
+Dedicated approval browser coverage is in `e2e/admin/account-approvals.spec.js`. It verifies pending Patient guidance, direct booking rejection, MFA-gated Admin listing and decision, post-approval booking, rejected-account guidance, record preservation, and screenshot capture under `artifacts/v3.0.5-screenshots/`. Backend coverage is in `server/test/accountApproval.test.js`: pending initialization, legacy fallback, name+DOB and phone+DOB review signals, permitted name/phone-only cases, booking and identity-edit restrictions, and competing Admin decisions using an atomic pending-only decision contract. Existing email-verification, booking, walk-in claim, invitation, and Admin MFA suites remain the broader regression coverage. No production migration is required; the approval fields are optional for legacy Patient documents and the existing approval-status index is additive. Dedicated concurrency coverage validates decision races at the service boundary; database-backed concurrent registration and verification remain manual/UAT follow-up items.
+
 ## v1.2.22 handoff — Admin Audit Logs
 
 The Admin sidebar now provides a read-only Audit Logs page after normal Admin password and MFA verification. It requests only 10 newest-first records per page from the existing audit API and offers server-side date, role, category, action, result, and bounded actor-or-target filtering. Timestamps display in clinic (`Asia/Manila`) time, while compact text badges identify category and result without relying on color alone.
@@ -475,3 +487,46 @@ The backend additions are Staff-only `PATCH /api/staff/doctors/:doctorId/publish
 The backend now records important login/MFA outcomes, Admin account activation/deactivation, PWD review decisions, appointment cancellation/rescheduling, Doctor schedule changes, Medical Record and prescription issuance, certificate issuance, portal invitations, and Patient account claims through one privacy-filtering audit service. Entries are append-only and Admin-readable only through `GET /api/admin/audit-logs`; no audit UI or mutation route exists yet.
 
 The API returns 10 newest entries per page by default (maximum 50) and supports bounded date, role, category, action, result, actor, and target filters for v1.2.22. Secrets, credentials, OTP/TOTP values, raw documents/files, diagnoses, notes, prescription details, certificate content, invitation/reset tokens, and rejection reasons are excluded. Audit storage is best-effort so an audit outage cannot corrupt an already completed business action. No retention duration or automatic deletion is defined, and no deployment was performed.
+
+# v3.0.2 handoff — centralized password policy
+
+# v3.0.3 handoff — Staff Portal Invitations
+
+Staff can open `Portal Invitations` at `/staff/portal-invitations`. The page lists eligible walk-in Patients with server-side search, status filtering, pagination, summary counts, masked email, delivery timestamps, expiry, and View Patient links. Send, Resend, and Retry require confirmation and use the existing invitation service; token/OTP values never reach the browser.
+
+`PortalInvitation` now records nullable `delivery_status`, `sent_at`, and `failed_at`. New records start as `pending`; legacy rows remain valid and display as Unknown when metadata is absent. Staff authorization, rate limiting, audit allowlists, and privacy boundaries remain unchanged. No migration or deployment is required.
+
+The shared password policy covers Patient registration, reset-password replacement, walk-in portal claims, Admin Doctor/Staff creation, and Doctor/Staff password replacement. It requires 12 Unicode characters, upper/lowercase, a number, a non-whitespace special character, and no more than 72 UTF-8 bytes. Bcrypt and its existing work factor remain unchanged. Existing accounts continue to authenticate with historical hashes, including weak legacy passwords. The frontend uses the same requirement checklist on supported password forms. Focused policy tests pass, backend regression tests pass, frontend regression tests pass, and the production build succeeds. No deployment, database migration, or v3.0.3 work was started.
+
+# v3.0.4 handoff — Appointment Workflow and Status Clarification
+
+Patient booking communicates an immediately reserved **Scheduled** appointment; Staff does not approve ordinary Patient bookings. The database continues to store `pending`, `confirmed`, `completed`, `cancelled`, and `no_show`. The shared presentation helper maps these to Scheduled, Checked In, Completed, Cancelled, and No Show using `check_in_at` only for confirmed checked-in appointments. The existing Staff Confirm Arrival operation records the trusted timestamp and makes the appointment eligible for the existing Doctor queue. No unchecked appointment is queued, and Doctor completion still requires a Medical Record. No schema migration or new persisted status was introduced.
+# v3.0.5 verification note
+
+## v3.0.5 final verification and closure
+
+Task A (Staff Doctors browser synchronization) remains complete. The correction is test synchronization: the journey waits for the rendered active-Doctor count before asserting the directory card. No application logic changed, and the focused journey passed three consecutive isolated runs.
+
+Task B is covered by `server/test/accountApprovalConcurrency.test.js`. Six HTTP scenarios run against `arion_health_e2e` using two application instances and mocked email delivery: duplicate name+DOB and phone+DOB conflicts, permitted name-only and phone-only sharing, duplicate email creation, same-account OTP races, and conflicting-account verification. Registration is transactional; email uniqueness is database-enforced; OTP consumption is atomic; and approval re-evaluates duplicate identity signals before a pending-only approval update. The test uses separate app instances in one Node process, so it validates database-backed interleaving but is not a substitute for independent multi-process load testing.
+
+Final approval screenshots are in `artifacts/v3.0.5-screenshots/`, including 390px Patient pending/rejected and Admin listing/confirmation views. Backend 730, frontend 237, and Playwright 116 tests passed with zero failures, skips, retries, or flaky tests. The production build succeeded, both dependency audits reported zero vulnerabilities, and `git diff --check` passed. The clean run used only `arion_health_e2e`; no listening test servers remained afterward.
+
+Manual UAT remains required before v3.0.6 for real email/SMS delivery, chatbot boundaries, responsive layouts, Admin MFA recovery, role boundaries, walk-in claim/invitation, appointment/queue transitions, and privacy-safe clinical record/certificate access. No Preview or Production data was changed; no deployment, commit, or push was performed.
+
+## v3.0.6 Phase 1 manual-UAT preparation
+
+The manual-UAT database is `arion_health_uat`, verified separately from `arion_health_e2e`, `arion_health_preview`, and `arion_health_production`. The current development database remains unchanged. UAT configuration templates are `.env.uat.example` and `server/.env.uat.example`; local copies must remain ignored and must use `EMAIL_PROVIDER=fake`, `SMS_ENABLED=false`, and `AI_EXTERNAL_ENABLED=false`. The UAT profile is never loaded automatically by the E2E runner and the application does not reset it at startup.
+
+From PowerShell, after filling the local UAT files and confirming the database name, start the backend with `cd server; node --env-file=.env.uat.local src/server.js`, then start the frontend from the repository root with `npm run dev -- --mode uat --port 5173 --strictPort`. Open `http://127.0.0.1:5173`; stop each foreground process with `Ctrl+C`. If port 5000 or 5173 is already occupied, identify the owning process and stop only a confirmed project process; do not terminate unrelated processes.
+
+The guarded `server/scripts/seedManualUat.js` script requires `MONGODB_DB_NAME=arion_health_uat` and local-only `UAT_ADMIN_PASSWORD`, `UAT_STAFF_PASSWORD`, `UAT_DOCTOR_PASSWORD`, and `UAT_PATIENT_PASSWORD` values that satisfy the centralized password policy. Run it from `server` with `node --env-file=.env.uat.local scripts/seedManualUat.js`. It creates or preserves one Admin, two Staff, two Doctors, two approved verified Patients, weekday Doctor availability, and weekday published slots within the 14-day window. It prints only synthetic account counts and never prints passwords, hashes, MFA secrets, OTPs, or tokens. The Admin must complete normal first-login TOTP enrollment; MFA is not bypassed.
+
+UAT email remains captured by the fake provider, SMS remains disabled with no scheduler execution, and external AI remains disabled. Registration codes and invitation links must be retrieved only through the local fake-provider capture mechanism or the approved UAT operator workflow; do not use real recipients. Resend is not configured for UAT. The current Resend limitation remains that real delivery requires a verified sender/domain and approved provider credentials; no domain purchase or provider configuration was performed.
+
+For local inspection, the development-only capture route is `GET /api/e2e/email-capture/latest?recipient=<synthetic-email>&type=<type>` with the `x-e2e-capture-key` header read from the ignored `server/.env.uat.local` file. Supported types include `registration_verification`, `password_reset`, `portal_invitation`, `portal_claim_verification`, `appointment_rescheduled`, and `appointment_needs_reschedule`. The route is mounted only when `NODE_ENV=development`, `EMAIL_PROVIDER=fake`, and `UAT_EMAIL_CAPTURE_KEY` is set; it is not mounted in Preview or Production. The route returns only the matching synthetic code or link metadata and never exposes provider credentials or unrelated messages.
+
+Phase 1 does not claim the full manual workflow is tested. Owner-led UAT still covers registration, duplicate review, approval/rejection, PWD review, walk-in claim, booking/rescheduling/cancellation, arrival/queue priority, Doctor consultation, records, prescriptions, certificates, follow-ups, email/SMS/chatbot behavior, responsive layouts, MFA recovery, and role/privacy boundaries. Destructive UAT resets require explicit owner approval and must target only `arion_health_uat`.
+
+Phase 1 environment verification completed locally: the UAT database seeded successfully with one Admin, two Staff, two Doctors, two approved verified Patients, availability, and published slots; API health and the frontend returned HTTP 200; Staff, Doctor, and Patient synthetic logins succeeded; Admin login correctly returned `MFA_SETUP_REQUIRED`; and a password-reset message was captured through the local fake-provider route. No real email or SMS was sent.
+
+The approval state is stored on Patient (`pending_review`, `approved`, `rejected`) and is separate from email verification and active/inactive status. The clean E2E environment uses `arion_health_e2e`; the orphaned Node process previously occupying port 5000 was stopped before verification. Email verification (3/3) and Patient booking (6/6) now pass against fresh servers.

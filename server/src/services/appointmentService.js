@@ -95,6 +95,9 @@ export function createAppointmentService({
 
     async createForPatient(userProfileId, body) {
       const patient = await ownPatient(userProfileId);
+      if (['pending_review', 'rejected'].includes(patient.approval_status)) {
+        throw httpError(403, 'ACCOUNT_APPROVAL_REQUIRED', 'Your account must be approved before booking an appointment.');
+      }
       const input = validateAppointmentCreate(
         body,
         now(),

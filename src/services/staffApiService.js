@@ -2,6 +2,7 @@ import { apiErrorMessage } from './apiClient.js';
 import { staffApiRepository } from '../repositories/staffApiRepository.js';
 import { clinicDateTimeParts, clinicToday, formatSlot } from './dateTimeService.js';
 import { canonicalizePhilippineMobile } from './phoneNumber.js';
+import { appointmentDisplayStatus } from './appointmentDisplayStatus.js';
 
 export const staffVisitTypes = [
   { id: 'general_consultation', name: 'General Consultation' },
@@ -45,7 +46,7 @@ export function normalizeStaffPatient(patient) {
 export function normalizeStaffPatientAppointment(item) {
   const local = clinicDateTimeParts(item.appointment_at);
   return {
-    ...item, date: local.date, time: local.time, timeLabel: formatSlot(local.time),
+    ...item, displayStatus: item.display_status ?? appointmentDisplayStatus(item.status, item.check_in_at), date: local.date, time: local.time, timeLabel: formatSlot(local.time),
     doctorName: item.doctor?.display_name ?? 'Doctor unavailable',
     visitLabel: visitLabels[item.visit_type] ?? item.visit_type,
     priorityLabel: item.queue_priority === 'urgent' ? 'Urgent' : item.queue_priority === 'senior_pwd' ? 'Senior / PWD' : 'Normal',
@@ -54,7 +55,7 @@ export function normalizeStaffPatientAppointment(item) {
 }
 export function normalizeStaffAppointment(item) {
   const local = clinicDateTimeParts(item.appointment_at); const patient = normalizeStaffPatient(item.patient ?? {});
-  return { ...item, id: item.id ?? item.appointment_id, patient, patient_id: patient.id, patientName: patient.full_name ?? 'Patient unavailable', doctor_id: item.doctor?.id, doctorName: item.doctor?.display_name ?? 'Doctor unavailable', date: local.date, time: local.time, timeLabel: formatSlot(local.time), visitLabel: visitLabels[item.visit_type] ?? item.visit_type, tier: item.queue_tier, priorityLabel: item.queue_priority === 'urgent' ? 'Urgent' : item.queue_priority === 'senior_pwd' ? 'Senior / PWD' : 'Normal' };
+  return { ...item, displayStatus: item.display_status ?? appointmentDisplayStatus(item.status, item.check_in_at), id: item.id ?? item.appointment_id, patient, patient_id: patient.id, patientName: patient.full_name ?? 'Patient unavailable', doctor_id: item.doctor?.id, doctorName: item.doctor?.display_name ?? 'Doctor unavailable', date: local.date, time: local.time, timeLabel: formatSlot(local.time), visitLabel: visitLabels[item.visit_type] ?? item.visit_type, tier: item.queue_tier, priorityLabel: item.queue_priority === 'urgent' ? 'Urgent' : item.queue_priority === 'senior_pwd' ? 'Senior / PWD' : 'Normal' };
 }
 function normalizeStaffHistory(result) {
   const limit = Number.isInteger(result.limit) && result.limit > 0 ? result.limit : 10;
@@ -91,6 +92,18 @@ export function staffQueueActions(item, now = new Date()) {
   return { confirmArrival: unchecked, noShow: Boolean(unchecked && noShowAvailableAt <= now.getTime()), noShowGracePending: Boolean(unchecked && noShowAvailableAt > now.getTime()), noShowAvailableAt, markUrgent: priorityEligible && item.priority !== 'urgent', setNormal: priorityEligible && item.priority === 'urgent' };
 }
 export const STAFF_LIST_PAGE_SIZE = 5;
+export const PORTAL_INVITATION_PAGE_SIZE = 10;
+export const portalInvitationStatusLabels = Object.freeze({ not_sent: 'Not Sent', sent: 'Sent', claimed: 'Claimed', expired: 'Expired', failed: 'Failed', unknown: 'Unknown' });
+export function normalizePortalInvitations(result = {}) {
+  const total = Number.isInteger(result.total) ? result.total : 0;
+  const limit = Number.isInteger(result.limit) ? result.limit : PORTAL_INVITATION_PAGE_SIZE;
+  return {
+    ...result,
+    items: result.items ?? [], page: result.page ?? 1, limit, total,
+    pageCount: result.page_count ?? Math.max(1, Math.ceil(total / limit)),
+    summary: result.summary ?? { total_eligible: total, pending: 0, claimed: 0, needing_action: 0 },
+  };
+}
 export function staffListPage(items, page = 1) {
   const pageCount = Math.max(1, Math.ceil(items.length / STAFF_LIST_PAGE_SIZE)); const current = Math.min(pageCount, Math.max(1, page));
   return { items: items.slice((current - 1) * STAFF_LIST_PAGE_SIZE, current * STAFF_LIST_PAGE_SIZE), total: items.length, page: current, pageCount };
@@ -108,6 +121,10 @@ export function createStaffApiService(repository = staffApiRepository) {
       return { date, appointments, queue, total: appointments.length, urgent: queue.filter((item) => item.priority === 'urgent').length, completed: appointments.filter((item) => item.status === 'completed').length, upcoming: appointments.filter((item) => ['pending', 'confirmed'].includes(item.status) && !item.check_in_at) };
     },
     async searchPatients(query = '') { return (await repository.searchPatients(query)).map(normalizeStaffPatient); },
+    async getPortalInvitations(filters = {}) { return normalizePortalInvitations(await repository.getPortalInvitations(filters)); },
+    sendPortalInvitation: (patientId) => repository.portalInvitationAction(patientId, 'send'),
+    resendPortalInvitationFromList: (patientId) => repository.portalInvitationAction(patientId, 'resend'),
+    retryPortalInvitation: (patientId) => repository.portalInvitationAction(patientId, 'retry'),
     async getPatientDetails(id) {
       const detail = await repository.getPatientDetails(id);
       const appointments = (detail.appointments ?? []).map(normalizeStaffPatientAppointment).sort((left, right) => new Date(right.appointment_at) - new Date(left.appointment_at));
@@ -152,7 +169,7 @@ export function createStaffApiService(repository = staffApiRepository) {
     createBlockedTime: (id, values) => repository.createBlockedTime(id, staffBlockedTimePayload(values)),
     deleteBlockedTime: (id, blockedId) => repository.deleteBlockedTime(id, blockedId),
     rescheduleAffectedAppointment: (id, appointmentAt) => repository.rescheduleAffectedAppointment(id, appointmentAt),
-    walkInPatientPayload(values, duplicateConfirmation = false) { return { ...values, email: values.email?.trim().toLowerCase() || null, contact_number: canonicalizePhilippineMobile(values.contact_number), address: values.address?.trim() || null, emergency_contact_name: values.emergency_contact_name?.trim() || null, emergency_contact_number: canonicalizePhilippineMobile(values.emergency_contact_number) || null, emergency_contact_relationship: values.emergency_contact_relationship?.trim() || null, allergies: (values.allergies ?? '').split(/[\n,]/).map((value) => value.trim()).filter(Boolean), duplicate_confirmation: duplicateConfirmation }; },
+    walkInPatientPayload(values, duplicateConfirmation = false) { return { ...values, email: values.email?.trim().toLowerCase() || null, contact_number: canonicalizePhilippineMobile(values.contact_number), address: values.address ?? null, emergency_contact_name: values.emergency_contact_name?.trim() || null, emergency_contact_number: canonicalizePhilippineMobile(values.emergency_contact_number) || null, emergency_contact_relationship: values.emergency_contact_relationship?.trim() || null, allergies: (values.allergies ?? '').split(/[\n,]/).map((value) => value.trim()).filter(Boolean), duplicate_confirmation: duplicateConfirmation }; },
     checkWalkInDuplicates(values) { return repository.checkWalkInDuplicates(this.walkInPatientPayload(values)); },
     registerWalkIn(values, { duplicateConfirmation = false } = {}) { return repository.registerWalkIn(this.walkInPatientPayload(values, duplicateConfirmation)); },
     createWalkInAppointment(patientId, values) { return repository.createWalkInAppointment(patientId, { doctor_id: values.doctor, appointment_at: `${values.date}T${values.time}:00+08:00`, visit_type: values.service, reason: values.reason.trim(), priority: 'normal', ...(values.sourceMedicalRecordId ? { source_medical_record_id: values.sourceMedicalRecordId } : {}) }); },

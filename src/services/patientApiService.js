@@ -2,6 +2,7 @@ import { apiErrorMessage } from './apiClient.js';
 import { patientApiRepository } from '../repositories/patientApiRepository.js';
 import { clinicDateTimeParts, clinicToday, slotRange } from './dateTimeService.js';
 import { canonicalizePhilippineMobile, validatePhilippineMobile } from './phoneNumber.js';
+import { appointmentDisplayStatus } from './appointmentDisplayStatus.js';
 
 export const patientVisitTypes = Object.freeze([
   { id: 'general_consultation', name: 'General Consultation' },
@@ -102,11 +103,12 @@ export function normalizePatientProfile(patient) {
     dob: patient.dob,
     sex: patient.sex,
     contactNumber: patient.contact_number,
-    address: nullableText(patient.address),
+    address: patient.address && typeof patient.address === 'object' ? patient.address : nullableText(patient.address),
     emergencyName: nullableText(patient.emergency_contact_name),
     emergencyNumber: nullableText(patient.emergency_contact_number),
     relationship: nullableText(patient.emergency_contact_relationship),
     allergies: [...(patient.allergies ?? [])],
+    approvalStatus: patient.approval_status ?? 'approved',
   };
 }
 
@@ -116,7 +118,7 @@ function profilePatch(values) {
     dob: values.dob,
     sex: values.sex,
     contact_number: canonicalizePhilippineMobile(values.contactNumber),
-    address: values.address.trim() || null,
+    address: values.address ?? null,
     emergency_contact_name: values.emergencyName.trim() || null,
     emergency_contact_number: canonicalizePhilippineMobile(values.emergencyNumber) || null,
     emergency_contact_relationship: values.relationship.trim() || null,
@@ -127,7 +129,7 @@ function profilePatch(values) {
 export function normalizeAppointment(item) {
   const local = clinicDateTimeParts(item.appointment_at);
   return {
-    ...item,
+    ...item, displayStatus: item.display_status ?? appointmentDisplayStatus(item.status, item.check_in_at),
     doctor_id: item.doctor?.id ?? null,
     doctor: item.doctor?.display_name ?? 'Doctor unavailable',
     specialty: item.doctor?.specialty ?? '',

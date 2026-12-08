@@ -10,10 +10,16 @@ export function createPatientController({ patientService, appointmentService }) 
     },
 
     async updateProfile(request, response) {
+      const addressChanged = Object.prototype.hasOwnProperty.call(request.body ?? {}, 'address');
       const patient = await patientService.updateOwnProfile(
         request.authUser.user_profile_id,
         request.body,
       );
+      if (addressChanged) await recordRequestAudit(request, {
+        category: 'PATIENT_ACCOUNT', action: 'PATIENT_ADDRESS_UPDATED', result: 'success',
+        target_type: 'Patient profile', target_id: String(patient.id ?? ''), target_display_snapshot: 'Patient address',
+        safe_metadata: { address_format: 'PSGC_STRUCTURED', address_updated: true },
+      });
       response.json({ patient });
     },
 

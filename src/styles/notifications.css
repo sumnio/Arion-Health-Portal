@@ -71,7 +71,8 @@
 @media (max-width: 540px) {
   .portal-account { gap: 8px; }
   .portal-account .identity { display: none; }
-  .portal-header .brand > span:last-child { display: none; }
+  /* Keep the public brand readable at narrow widths; only compact authenticated headers. */
+  .portal-shell .portal-header .brand > span:last-child { display: none; }
   .notification-panel { position: fixed; top: 74px; right: 10px; left: 10px; width: auto; max-height: calc(100vh - 88px); }
   .notifications-heading { display: grid; }
   .notification-heading-actions { justify-content: flex-start; }

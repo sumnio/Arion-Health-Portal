@@ -24,12 +24,11 @@ test('Doctor Patients lists only related Patients and opens the tabbed detail vi
   }
   assertBrowserClean();
 });
-
 test('Doctor Patients shows empty and safe error states', async ({ page, seededDoctor }) => {
   await loginAsDoctor(page, seededDoctor);
   await page.goto('/doctor/patients');
   await expect(page.getByRole('heading', { name: 'No related patients found.' })).toBeVisible();
-  await page.route('**/api/doctor/appointments', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: { code: 'TEST_ERROR', message: 'Test failure' } }) }));
+  await page.route('**/api/doctor/appointments**', async (route) => { const requestUrl = new URL(route.request().url()); if (requestUrl.searchParams.get('directory') !== 'true') return route.continue(); await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: { code: 'TEST_ERROR', message: 'Test failure' } }) }); });
   await page.reload();
   await expect(page.getByRole('alert')).toContainText('Unable to load related patients.');
 });

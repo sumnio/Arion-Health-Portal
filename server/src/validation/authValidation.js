@@ -1,6 +1,8 @@
 import { httpError } from '../utils/httpError.js';
 import { boundedText, INPUT_LIMITS, rejectUnknownFields, requireObject } from './inputValidation.js';
 import { validatePhilippineMobile } from './phoneValidation.js';
+import { validateStructuredAddress } from '../services/addressGeographyService.js';
+import { validatePasswordPolicy } from './passwordPolicy.js';
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const registrationFields = new Set(['email', 'password', 'display_name', 'full_name', 'contact_number', 'dob', 'sex', 'address', 'emergency_contact_name', 'emergency_contact_number', 'emergency_contact_relationship', 'allergies']);
@@ -37,10 +39,8 @@ function validEmail(value) {
 }
 
 function validPassword(value) {
-  if (typeof value !== 'string' || value.length < 8 || value.length > INPUT_LIMITS.password) {
-    throw httpError(400, 'INVALID_INPUT', `password must be from 8 through ${INPUT_LIMITS.password} characters.`);
-  }
-  return value;
+  if (typeof value === 'string' && value.length > INPUT_LIMITS.password) throw httpError(400, 'INVALID_INPUT', `password must not exceed ${INPUT_LIMITS.password} characters.`);
+  return validatePasswordPolicy(value);
 }
 
 function presentPassword(value) {
@@ -79,7 +79,7 @@ export function validateRegistration(body = {}) {
     contact_number: validatePhilippineMobile(body.contact_number, 'contact_number', { code: 'INVALID_INPUT' }),
     dob,
     sex: boundedText(body.sex, 'sex', 40, { code: 'INVALID_INPUT' }),
-    address: body.address == null || body.address === '' ? null : boundedText(body.address, 'address', INPUT_LIMITS.address, { optional: true, code: 'INVALID_INPUT' }),
+    address: validateStructuredAddress(body.address),
     emergency_contact_name: optionalText(
       body.emergency_contact_name,
       'emergency_contact_name',

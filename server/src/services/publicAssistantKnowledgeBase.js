@@ -97,7 +97,7 @@ export const PUBLIC_ASSISTANT_KNOWLEDGE_BASE = Object.freeze([
   entry('appointment_process', ASSISTANT_INTENTS.APPOINTMENT_HELP, [
     /\b(?:how (?:do|can) i |can i )?(?:book|make|request|schedule)\w*\b.*\bappointment\b/i,
     /\bhow (?:do|does) appointments? work\b/i,
-  ], 'After signing in as a Patient, open Book Appointment and choose an available published time within the next 14 days. Patient bookings start as Pending and are not instantly confirmed; public Arion Assistant cannot book for you.'),
+  ], 'After signing in as a Patient, open Book Appointment and choose an available published time within the next 14 days. A successful booking is immediately Scheduled; Staff confirms arrival before it enters the active queue. Public Arion Assistant cannot book for you.'),
   entry('appointment_actions', ASSISTANT_INTENTS.APPOINTMENT_HELP, [
     /\b(?:can|will|could) (?:you|the assistant)\b.*\b(?:book|cancel|reschedule|move|change)\b/i,
     /\b(?:book|appoint|schedule|reserve|set)\b.*\b(?:me|for me|my)\b/i,
@@ -113,8 +113,8 @@ export const PUBLIC_ASSISTANT_KNOWLEDGE_BASE = Object.freeze([
     /\bhow (?:do|can) i cancel\b/i,
   ], 'After signing in, use My Appointments. A future Pending or Confirmed appointment can be cancelled before check-in, unless completion or an issued Medical Record makes cancellation unavailable.'),
   entry('arrival', ASSISTANT_INTENTS.APPOINTMENT_HELP, [/\b(?:arrival|check[ -]?in|i['’]?m at the clinic|i am at the clinic)\b/i], 'Clinic Staff confirms a Patient’s arrival for an eligible appointment on the clinic day. Patients cannot self-check in through Arion Assistant; confirmed arrival allows the appointment to join the active queue.'),
-  entry('status_pending', ASSISTANT_INTENTS.APPOINTMENT_HELP, [/\bpending\b/i], 'Pending means an appointment request is waiting for clinic confirmation. Sign in and open My Appointments to see your own current status.'),
-  entry('status_confirmed', ASSISTANT_INTENTS.APPOINTMENT_HELP, [/\bconfirmed\b/i], 'Confirmed means the clinic accepted the scheduled appointment. Clinic Staff still confirms arrival on the appointment day before the Patient enters the active queue.'),
+  entry('status_pending', ASSISTANT_INTENTS.APPOINTMENT_HELP, [/\bpending\b/i], 'Scheduled means the appointment slot was booked and the Patient has not checked in yet. Sign in and open My Appointments to see the current status.'),
+  entry('status_confirmed', ASSISTANT_INTENTS.APPOINTMENT_HELP, [/\bconfirmed\b/i], 'Checked In means Clinic Staff confirmed arrival on the appointment day, so the appointment can enter the active queue.'),
   entry('status_completed', ASSISTANT_INTENTS.APPOINTMENT_HELP, [/\bcompleted\b/i], 'Completed means the assigned Doctor finished the consultation workflow. A Patient can sign in to view any available issued information on the appropriate portal page.'),
   entry('status_cancelled', ASSISTANT_INTENTS.APPOINTMENT_HELP, [/\bcancelled\b/i], 'Cancelled means the appointment is no longer scheduled to take place. Sign in and open My Appointments to review your own details.'),
   entry('status_no_show', ASSISTANT_INTENTS.APPOINTMENT_HELP, [/\bno[ -]?show\b/i, /\bi missed my appointment\b/i], 'No-show is a Staff-controlled status for an unchecked appointment after its start time and the current 5-minute grace period. Arion Assistant cannot apply this status.'),

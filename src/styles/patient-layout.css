@@ -28,3 +28,11 @@
 }
 
 :is(.theme-doctor, .theme-staff, .theme-admin) .brand small { display: none; }
+
+.patient-approval-restricted .patient-booking .booking-primary { pointer-events: none; border-color: #c7d0d8; background: #dfe4e8; color: #71808b; cursor: not-allowed; opacity: .8; }
+.patient-approval-banner { margin: 0 0 18px; padding: 13px 16px; border: 1px solid; border-radius: 6px; line-height: 1.5; }
+.patient-approval-banner strong { display: block; font-size: 14px; }
+.patient-approval-banner p { margin: 4px 0 0; font-size: 13px; }
+.patient-approval-banner-pending { border-color: #e6c982; background: #fff7e6; color: #79520c; }
+.patient-approval-banner-rejected { border-color: #e4b7b7; background: #fff1f0; color: #7f2f2f; }
+.patient-approval-restricted .nav-link-disabled { border: 1px solid #d7dee5; background: #f3f5f7; color: #7a8792; cursor: not-allowed; }

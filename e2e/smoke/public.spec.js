@@ -17,8 +17,9 @@ test('landing page keeps the clinic-focused actions, carousel, map, and responsi
     await expect(page.getByRole('heading', { name: 'Welcome to Arion Health Portal' })).toBeVisible();
     await expect(page.locator('.portal-header .brand > span')).toBeVisible();
     await expect(page.getByRole('link', { name: /^Login/ }).first()).toHaveAttribute('href', '/login');
-    const compact = width <= 720 || (width <= 900 && height <= 480 && width > height);
-    await expect(page.getByRole('link', { name: 'Login', exact: true })).toHaveCount(compact ? 1 : 2);
+    const compact = width <= 720;
+    const mobileClearance = width <= 767;
+    await expect(page.getByRole('link', { name: 'Login', exact: true })).toHaveCount(width > 760 ? 2 : 1);
     await expect(page.getByRole('link', { name: 'Register' }).first()).toHaveAttribute('href', '/register');
     await expect(page.getByRole('heading', { name: 'Arion Medical Surgical Clinic' })).toBeVisible();
     await expect(page.locator('address')).toContainText('1700 Metro Manila');
@@ -30,9 +31,11 @@ test('landing page keeps the clinic-focused actions, carousel, map, and responsi
     await expect(launcher).toBeVisible();
     await expect(page.locator('.arion-assistant')).toHaveCSS('position', 'fixed');
     const initialLauncherBox = await launcher.boundingBox();
-    expect(width - initialLauncherBox.x - initialLauncherBox.width).toBe(compact ? 12 : 16);
-    expect(height - initialLauncherBox.y - initialLauncherBox.height).toBe(compact ? 12 : 16);
-    if (compact) expect(initialLauncherBox.width).toBe(50);
+    // The approved desktop launcher clearance is 24px horizontally and 20px
+    // vertically; compact layouts retain the 12px safe-area clearance.
+    expect(width - initialLauncherBox.x - initialLauncherBox.width).toBe(mobileClearance ? 12 : 24);
+    expect(height - initialLauncherBox.y - initialLauncherBox.height).toBe(mobileClearance ? 12 : 20);
+    if (compact) expect(initialLauncherBox.width).toBe(56);
     await expect(page.getByRole('button', { name: 'Show clinic photo 1' })).toBeVisible();
     const areas = await page.evaluate(() => {
       const bounds = selector => {
@@ -52,7 +55,7 @@ test('landing page keeps the clinic-focused actions, carousel, map, and responsi
     expect(areas.photo.right).toBeLessThanOrEqual(width);
     expect(areas.photo.right - areas.slides.right).toBeLessThanOrEqual(1.5);
     expect(areas.caption.right).toBeLessThanOrEqual(areas.dots.left + 1);
-    expect(areas.book.height).toBe(44);
+    expect(areas.book.height).toBe(42);
     expect(areas.card.top - Math.max(areas.hero.bottom, areas.photo.bottom)).toBeLessThanOrEqual(37);
     if (width <= 900) expect(areas.photo.top).toBeGreaterThan(areas.hero.bottom);
     else {

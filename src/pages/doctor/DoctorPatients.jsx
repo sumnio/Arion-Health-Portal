@@ -8,7 +8,7 @@ import '../../styles/doctor-patients.css';
 
 function AppointmentSummary({ appointment, empty }) {
   if (!appointment) return <span className="patient-list-empty">{empty}</span>;
-  return <div className="patient-appointment-summary"><span>{formatBookingDate(appointment.date)} · {appointment.timeLabel}</span><StatusBadge status={appointment.status} /></div>;
+  return <div className="patient-appointment-summary"><span>{formatBookingDate(appointment.date)} · {appointment.timeLabel}</span><StatusBadge status={appointment.displayStatus ?? appointment.status} /></div>;
 }
 
 export default function DoctorPatients() {

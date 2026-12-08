@@ -25,6 +25,13 @@ export function createStaffApiRepository(client = apiClient) {
     async deleteBlockedTime(id, blockedId) { return request(`/api/staff/doctors/${encodeURIComponent(id)}/blocked-times/${encodeURIComponent(blockedId)}`, { method: 'DELETE' }); },
     async rescheduleAffectedAppointment(id, appointmentAt) { return (await request(`/api/staff/appointments/${encodeURIComponent(id)}/doctor-unavailability-reschedule`, { method: 'PATCH', body: { appointment_at: appointmentAt } })).appointment; },
     async searchPatients(search = '') { return (await request(`/api/staff/patients?search=${encodeURIComponent(search)}`)).patients; },
+    async getPortalInvitations({ search = '', status = 'all', page = 1 } = {}) {
+      const query = new URLSearchParams({ search, status, page: String(page) });
+      return (await request(`/api/staff/portal-invitations?${query}`)).portal_invitations;
+    },
+    async portalInvitationAction(patientId, action, email) {
+      return (await request(`/api/staff/portal-invitations/${encodeURIComponent(patientId)}/action`, { method: 'POST', body: { action, ...(email ? { email } : {}) } })).portal_invitation;
+    },
     async getPatient(id) { return (await request(`/api/staff/patients/${encodeURIComponent(id)}`)).patient; },
     async getPatientDetails(id) { return request(`/api/staff/patients/${encodeURIComponent(id)}`); },
     async checkWalkInDuplicates(payload) { return (await request('/api/staff/patients/walk-in/duplicate-check', { method: 'POST', body: payload })).duplicate_review; },

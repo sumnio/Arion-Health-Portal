@@ -62,7 +62,7 @@ test('Patient reschedules an eligible appointment and opens the privacy-safe ema
   await page.getByRole('button', { name: 'Confirm New Schedule' }).click();
 
   await expect(page.getByRole('status')).toContainText('Appointment rescheduled.');
-  await expect(page.getByText('Pending', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Scheduled', { exact: true }).first()).toBeVisible();
   await expect(page.getByText(/10:30 AM/).first()).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`/patient/appointments/${appointment.appointmentId}$`));
 

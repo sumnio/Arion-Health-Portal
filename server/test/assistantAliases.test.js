@@ -23,7 +23,7 @@ const internalCases = [
   ['move my appointment', /60 minutes/],
   ['How can I cancel?', /future Pending or Confirmed/],
   ['cancel my appointment', /future Pending or Confirmed/],
-  ['what does pending mean', /waiting for clinic confirmation/],
+  ['what does pending mean', /Scheduled means your appointment slot was booked/],
   ['I missed my appointment', /5-minute grace period/],
   ["I'm at the clinic", /Staff confirms your arrival/],
   ['how does the waiting line work', /Urgent first, then Senior\/PWD/],

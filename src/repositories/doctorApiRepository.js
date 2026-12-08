@@ -7,6 +7,7 @@ export function createDoctorApiRepository(client = apiClient) {
       const query = new URLSearchParams();
       if (filters.date) query.set('date', filters.date);
       if (filters.patientId) query.set('patient_id', filters.patientId);
+      if (filters.directory) query.set('directory', 'true');
       const suffix = query.size ? `?${query}` : '';
       return (await request(`/api/doctor/appointments${suffix}`)).appointments;
     },

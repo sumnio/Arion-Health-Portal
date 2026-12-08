@@ -91,6 +91,12 @@ export function createPwdVerificationService({ repository, storage, notification
     return patient;
   }
 
+  function assertApprovalForSubmission(patient) {
+    if (['pending_review', 'rejected'].includes(patient.approval_status)) {
+      throw httpError(403, 'ACCOUNT_APPROVAL_REQUIRED', 'PWD verification is available after account approval.');
+    }
+  }
+
   return Object.freeze({
     async getOwnStatus(userProfileId) {
       const patient = await ownPatient(userProfileId);
@@ -99,6 +105,7 @@ export function createPwdVerificationService({ repository, storage, notification
 
     async submitOwn(userProfileId, body, files) {
       const patient = await ownPatient(userProfileId);
+      assertApprovalForSubmission(patient);
       const patientId = id(patient);
       const existing = await repository.findByPatientId(patientId);
       if (existing && existing.status !== 'rejected') {

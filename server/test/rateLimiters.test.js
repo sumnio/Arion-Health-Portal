@@ -93,6 +93,7 @@ const registration = {
   contact_number: '09170000000',
   dob: '1990-01-01',
   sex: 'female',
+  address: { region_code: '1300000000', city_municipality_code: '1381300000', barangay_code: '1381300001', address_line: '123 Test Street' },
 };
 
 test('login allows normal use, limits generic failures, recovers after its window, and leaves health and me available', async () => {

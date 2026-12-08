@@ -132,6 +132,10 @@ export const routeGroups = {
       "title": "Patients"
     },
     {
+      "path": "/staff/portal-invitations",
+      "title": "Portal Invitations"
+    },
+    {
       "path": "/staff/patients/:id",
       "title": "Patient Details"
     },
@@ -168,6 +172,10 @@ export const routeGroups = {
     {
       "path": "/admin/patients",
       "title": "Manage Patients"
+    },
+    {
+      "path": "/admin/account-approvals",
+      "title": "Account Approvals"
     },
     {
       "path": "/admin/doctors",

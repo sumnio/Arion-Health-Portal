@@ -113,7 +113,10 @@ test('Queue order is Urgent then one Senior/PWD tier then Normal, and priority u
   expect(audits[1].correction_reason).toBe('Urgent priority was selected for the wrong patient.');
   await logoutThroughUi(page);
   await loginAsDoctor(page, doctor);
-  await page.goto(`/doctor/patients/${normal.patientId}`);
+  await page.goto('/doctor/patients');
+  const normalRow = page.locator('tr').filter({ hasText: normal.full_name });
+  await expect(normalRow.getByRole('link', { name: 'View Patient' })).toBeVisible();
+  await normalRow.getByRole('link', { name: 'View Patient' }).click();
   await expect(page.getByRole('heading', { name: 'Urgency History' })).toBeVisible();
   await expect(page.getByText('Severe pain or discomfort')).toBeVisible();
   await expect(page.getByText('Urgent priority was selected for the wrong patient.')).toBeVisible();

@@ -118,7 +118,7 @@ const validRegistration = {
   contact_number: '09171234567',
   dob: '1990-01-15',
   sex: 'male',
-  address: 'Quezon City',
+  address: { region_code: '1300000000', city_municipality_code: '1381300000', barangay_code: '1381300001', address_line: '123 Test Street' },
   emergency_contact_name: 'Maria Santos',
   emergency_contact_number: '09170000000',
   emergency_contact_relationship: 'Parent',

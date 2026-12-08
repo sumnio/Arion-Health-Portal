@@ -1,5 +1,9 @@
 # Arion Health Portal - Revised Database Schema
 
+## v3.0.6 schema and compatibility note
+
+The current Mongoose model set preserves nullable Patient portal links for walk-ins, optional approval metadata for legacy Patients, immutable invitation history, appointment ownership, clinical-record ownership, and additive availability, notification, audit, PWD, and private-file relationships. No destructive migration is required for the frozen local baseline. Production index verification and backup/rollback planning remain release activities.
+
 ## v1.2.9 Patient identity safeguards
 
 Nullable `Patient.portal_email` now has a unique partial index for string values. It protects pre-claim invitation identities from concurrent duplicate attachment while allowing any number of Patients with no email. `AuthAccount.email` remains independently unique. Duplicate review uses canonical `Patient.contact_number`, normalized `portal_email`/AuthAccount email, and normalized full name plus DOB; it creates no merge table and never changes an existing relationship. Invitation replacement is transactional so concurrent resend/claim operations fail closed or leave one current invitation.
@@ -959,6 +963,14 @@ Collection: `prescriptions` (extended; no new metadata collection)
 | `attachment_uploaded_at` | Date, nullable | Server-authoritative immutable upload timestamp |
 
 Binary bytes live only in the private GridFS bucket `prescription_files`, which creates the standard `prescription_files.files` and `prescription_files.chunks` collections. One Prescription has zero or one attachment. There is no public URL, external storage key, extracted text, OCR/AI field, mutable version, or deletion flag.
+
+# Patient.address (v3.0.1)
+
+# PortalInvitation (v3.0.3)
+
+`PortalInvitation` adds nullable, backward-compatible delivery metadata: `delivery_status` (`pending`, `sent`, or `failed`), `sent_at`, and `failed_at`. New invitations begin as `pending`; provider acceptance marks them `sent`, while provider failure marks them `failed` and invalidates the invitation. Staff projections never return token hashes, raw OTPs, or links.
+
+`Patient.address` is a structured object containing region, nullable province for independent cities, city/municipality, barangay, and a bounded address line. Names are server-normalized from the local PSGC 2026-Q2 dataset. Legacy string values remain readable for existing records and are excluded from Doctor and Admin projections.
 # AuditLog (v1.2.21)
 
 Collection: `audit_logs`
@@ -979,3 +991,10 @@ Collection: `audit_logs`
 | `created_at` | date | Server-generated and immutable |
 
 Indexes: `created_at` descending; `actor_role + created_at`; `category + created_at`; `action + created_at`; `result + created_at`; and `target_type + target_id + created_at`. Update, replace, and delete model operations are rejected. The application exposes creation only through the central service and provides no mutation API. Retention is intentionally undefined; entries remain until an approved retention policy exists.
+
+# Appointment lifecycle display mapping (v3.0.4)
+
+No Appointment schema change was made. Existing status values remain authoritative: `pending` or unchecked `confirmed` displays Scheduled; checked-in `confirmed` displays Checked In; `completed`, `cancelled`, and `no_show` display Completed, Cancelled, and No Show. Terminal status is authoritative even if legacy data contains a stale check-in timestamp. The mapping is presentation-only; queue eligibility and authorization continue to use stored status, check-in timestamp, ownership, and existing transition services.
+# v3.0.5 account approval
+
+`Patient.approval_status` is independent of `AuthAccount.email_verification_required` and `UserProfile.status`. New online registrations explicitly start as `pending_review`; after successful email verification, the server rechecks normalized name+DOB and phone+DOB conflicts before moving a conflict-free registration to `approved`. Admin decisions are `approved` or `rejected` and are recorded with reviewer/timestamp metadata. Legacy Patient documents missing this field are read as approved for compatibility; no production backfill is required. Secure Staff-issued portal claims set the original Patient to `approved` after OTP/password claim completion.

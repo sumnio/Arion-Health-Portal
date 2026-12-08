@@ -13,7 +13,18 @@ async function fillWalkIn(page, values) {
   await page.getByLabel('Date of birth *').fill(values.dob);
   await page.getByLabel('Sex *').selectOption(values.sex ?? 'other');
   await page.getByLabel('Contact number *').fill(values.contact_number);
-  if (values.address) await page.getByLabel('Address (optional)').fill(values.address);
+  if (values.address) {
+    const addressPrefix = 'walkin-address';
+    await expect(page.locator(`#${addressPrefix}-region option[value="${values.address.region_code}"]`)).toHaveCount(1);
+    await page.locator(`#${addressPrefix}-region`).selectOption(values.address.region_code);
+    await expect(page.locator(`#${addressPrefix}-area option[value="ind:${values.address.city_municipality_code}"]`)).toHaveCount(1);
+    await page.locator(`#${addressPrefix}-area`).selectOption(values.address.province_code || `ind:${values.address.city_municipality_code}`);
+    await page.waitForTimeout(150);
+    if (values.address.province_code) await page.locator(`#${addressPrefix}-city_municipality_code`).selectOption(values.address.city_municipality_code);
+    await page.waitForTimeout(150);
+    await page.locator(`#${addressPrefix}-barangay_code`).selectOption(values.address.barangay_code);
+    await page.locator(`#${addressPrefix}-line`).fill(values.address.address_line);
+  }
   if (values.emergency_contact_name) await page.getByLabel('Emergency contact name (optional)').fill(values.emergency_contact_name);
 }
 
@@ -69,7 +80,7 @@ test('Staff reuses a returning Patient and requires explicit review before a dup
     dob: '1988-05-12',
     sex: 'other',
     contact_number: `0955${String(Date.now()).slice(-7)}`,
-    address: 'E2E clinic district',
+    address: { region_code: '1300000000', province_code: null, city_municipality_code: '1381000000', barangay_code: '1381000001', address_line: 'E2E clinic district' },
     emergency_contact_name: 'E2E Contact',
   };
   await loginAsStaff(page, seededStaff);
@@ -81,7 +92,7 @@ test('Staff reuses a returning Patient and requires explicit review before a dup
   const stored = await Patient.findOne({ contact_number: values.contact_number }).lean();
   staffScenario.rememberPatient(stored._id);
   expect(stored.user_profile_id).toBeNull();
-  expect(stored.address).toBe(values.address);
+  expect(stored.address).toMatchObject(values.address);
   expect(await AuthAccount.exists({ user_profile_id: stored.user_profile_id })).toBeNull();
 
   await page.goto('/staff/patients');

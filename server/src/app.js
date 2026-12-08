@@ -46,6 +46,7 @@ import { ASSISTANT_AI_DEFAULTS } from './config/assistantAiConfig.js';
 import { attachSecurityLogger, createSecurityLogger, securityLogger as defaultSecurityLogger } from './services/securityLogger.js';
 import { createAuditLogModule } from './services/auditLogModule.js';
 import { createAdminAuditLogRouter } from './routes/adminAuditLogRoutes.js';
+import { createAddressRouter } from './routes/addressRoutes.js';
 
 export function corsOptions(origins) {
   const allowed = new Set(origins);
@@ -81,6 +82,7 @@ export function createApp(
     emailFrom = '',
     appBaseUrl = 'http://127.0.0.1:5173',
     e2eEmailCaptureKey = '',
+    uatEmailCaptureKey = '',
     enableAuthorizationProbes = false,
     clinicTimeZone = 'Asia/Manila',
     clinicOpenTime = '',
@@ -259,21 +261,22 @@ export function createApp(
   const supportingDocumentModule = dependencies.supportingDocumentModule ?? createSupportingDocumentModule();
   const pwdVerificationModule = dependencies.pwdVerificationModule ?? createPwdVerificationModule({ notificationTriggers });
   app.use('/api/health', healthRouter);
+  app.use('/api/address', createAddressRouter());
   app.use('/api/internal/sms-reminders', createInternalSmsReminderRouter({
     smsModule,
     cronReminderSecret,
     rateLimiters,
   }));
   app.use('/api/public/assistant', createPublicAssistantRouter({ publicAssistantModule, rateLimiters }));
+  const emailCaptureKey = nodeEnv === 'test' ? e2eEmailCaptureKey : nodeEnv === 'development' ? uatEmailCaptureKey : '';
   if (
-    nodeEnv === 'test' &&
-    e2eEmailCaptureKey &&
+    emailCaptureKey &&
     authModule.emailProvider?.name === 'fake' &&
     Array.isArray(authModule.emailProvider.deliveries)
   ) {
     app.use('/api/e2e/email-capture', createE2eEmailCaptureRouter({
       provider: authModule.emailProvider,
-      captureKey: e2eEmailCaptureKey,
+      captureKey: emailCaptureKey,
     }));
   }
   app.use('/api/auth', createAuthRouter({ ...authModule, nodeEnv, rateLimiters }));

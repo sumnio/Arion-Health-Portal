@@ -12,7 +12,7 @@ const summaryCards = [
   ['pending', 'Pending'],
   ['confirmed', 'Confirmed'],
 ];
-const statusLabels = { pending: 'Pending', confirmed: 'Confirmed', completed: 'Completed', cancelled: 'Cancelled', no_show: 'No-show' };
+const statusLabels = { pending: 'Scheduled', confirmed: 'Scheduled', completed: 'Completed', cancelled: 'Cancelled', no_show: 'No Show' };
 
 function displayKey(value) {
   return value.split('_').map((part) => part[0]?.toUpperCase() + part.slice(1)).join(' ');

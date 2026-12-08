@@ -1,14 +1,20 @@
 import { apiErrorMessage } from './apiClient.js';
 import { doctorApiRepository } from '../repositories/doctorApiRepository.js';
 import { clinicDateTimeParts, clinicToday, formatSlot } from './dateTimeService.js';
+import { appointmentDisplayStatus } from './appointmentDisplayStatus.js';
 
 export const doctorWeekDays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const visitLabels = { general_consultation: 'General Consultation', follow_up: 'Follow-up', check_up: 'Check-up' };
 
+export function isPendingCompletion(item) {
+  return Boolean(item?.check_in_at && item?.medical_record_id && !['completed', 'cancelled', 'no_show'].includes(item.status));
+}
+
 export function normalizeDoctorAppointment(item) {
   const local = clinicDateTimeParts(item.appointment_at);
+  const pendingCompletion = isPendingCompletion(item);
   return {
-    ...item, date: local.date, time: local.time, timeLabel: formatSlot(local.time),
+    ...item, pendingCompletion, displayStatus: item.display_status ?? (pendingCompletion ? 'Pending Completion' : appointmentDisplayStatus(item.status, item.check_in_at)), date: local.date, time: local.time, timeLabel: formatSlot(local.time),
     patient: item.patient ?? null, patientName: item.patient?.full_name ?? 'Patient unavailable',
     patientPath: item.patient?.id ? `/doctor/patients/${item.patient.id}` : null,
     visitLabel: visitLabels[item.visit_type] ?? item.visit_type,
@@ -93,7 +99,7 @@ export function createDoctorApiService(repository = doctorApiRepository) {
     async getAppointments(filters) { return (await repository.getAppointments(filters)).map(normalizeDoctorAppointment); },
     async getAppointmentHistory(filters) { return normalizeDoctorHistory(await repository.getAppointmentHistory(filters)); },
     async getRelatedPatients(now = new Date()) {
-      const appointments = await service.getAppointments({});
+      const appointments = await service.getAppointments({ directory: true });
       const related = new Map();
       for (const appointment of appointments) {
         if (!appointment.patient?.id) continue;
@@ -109,9 +115,10 @@ export function createDoctorApiService(repository = doctorApiRepository) {
       }).sort((left, right) => (left.patient.full_name ?? '').localeCompare(right.patient.full_name ?? ''));
     },
     async getDashboard() {
-      const date = clinicToday(); const appointments = await service.getAppointments({ date });
+      const date = clinicToday(); const [appointments, allAppointments] = await Promise.all([service.getAppointments({ date }), service.getAppointments({})]);
       const upcoming = appointments.filter((item) => ['pending', 'confirmed'].includes(item.status) && new Date(item.appointment_at) >= new Date());
-      return { date, appointments, upcoming, total: appointments.length, completed: appointments.filter((item) => item.status === 'completed').length, nextPatient: upcoming[0] ?? null };
+      const pendingCompletions = allAppointments.filter(isPendingCompletion).sort((left, right) => new Date(left.appointment_at) - new Date(right.appointment_at));
+      return { date, appointments, upcoming, pendingCompletions, total: appointments.length, completed: appointments.filter((item) => item.status === 'completed').length, nextPatient: upcoming[0] ?? null };
     },
     async getAvailability() {
       const [recurring, published, blocked] = await Promise.all([repository.getRecurringAvailability(), repository.getPublishedAvailability(), repository.getBlockedTimes()]);
@@ -133,7 +140,7 @@ export function createDoctorApiService(repository = doctorApiRepository) {
         : existingRecord ? 'Medical record saved. Mark the consultation completed when it is finished.'
           : appointment.status === 'cancelled' ? 'This appointment was cancelled. Medical record creation is unavailable.'
             : appointment.status === 'no_show' ? 'The patient did not attend this appointment. Medical record creation is unavailable.'
-              : appointment.status === 'pending' ? 'This appointment is awaiting confirmation.'
+              : ['pending', 'confirmed'].includes(appointment.status) && !appointment.check_in_at ? 'This appointment is Scheduled. Staff will confirm arrival at the clinic.'
                 : canAddRecord ? 'Review the patient information before adding a medical record.' : 'This appointment is not eligible for a medical record.';
       return { patient: appointment.patient, appointment, records, certificates, certificateFilter: certificateResult.filter, certificatePagination: certificateResult.pagination, priorityHistory, existingRecord, canAddRecord, canComplete, consultationMessage };
     },

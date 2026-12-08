@@ -9,7 +9,9 @@ function context({ deliveryFails = false, claimError = null } = {}) {
   const patient = { _id: 'patient-1', full_name: 'Walk In Patient', contact_number: '09171234567', user_profile_id: null, portal_email: null }; const messages = []; const passwordHashes = [];
   const repository = {
     findPatient: async () => ({ ...patient }), findAccountByEmail: async email => accountEmail === email ? { _id: 'account-1' } : null,
-    async replaceInvitation(patientId, email, token_hash, expires_at) { if (invitation) invitation.invalidated_at = currentTime; patient.portal_email = email; invitation = { _id: `invite-${messages.length + 1}`, patient_id: patientId, email, token_hash, expires_at, otp_max_attempts: 5, otp_attempt_count: 0 }; return invitation; },
+    async replaceInvitation(patientId, email, token_hash, expires_at) { if (invitation) invitation.invalidated_at = currentTime; patient.portal_email = email; invitation = { _id: `invite-${messages.length + 1}`, patient_id: patientId, email, token_hash, expires_at, delivery_status: 'pending', otp_max_attempts: 5, otp_attempt_count: 0 }; return invitation; },
+    async markDeliverySent(_id, sentAt) { invitation.delivery_status = 'sent'; invitation.sent_at = sentAt; return { ...invitation }; },
+    async markDeliveryFailed(_id, failedAt) { invitation.delivery_status = 'failed'; invitation.failed_at = failedAt; return { ...invitation }; },
     async invalidateDelivery() { invitation.invalidated_at = new Date(); },
     async findByTokenHash(hash) { return invitation?.token_hash === hash ? { ...invitation } : null; },
     async setOtp(_id, values) { Object.assign(invitation, values); return { ...invitation }; },
@@ -20,7 +22,7 @@ function context({ deliveryFails = false, claimError = null } = {}) {
   const tokens = createAccountTokenService('portal-invitation-test-secret-at-least-32-characters', 'test', { randomInteger: () => 123456 });
   const email = { async sendPortalInvitationEmail(message) { if (deliveryFails) throw new Error('delivery failed'); messages.push({ type: 'invite', ...message }); }, async sendPortalClaimCodeEmail(message) { messages.push({ type: 'code', ...message }); } };
   const service = createPortalInvitationService({ repository, tokens, passwords: { async hash(value) { const hashed = `hash:${value}`; passwordHashes.push(hashed); return hashed; } }, email, now: () => new Date(currentTime) });
-  return { service, patient, messages, passwordHashes, advance(milliseconds) { currentTime = new Date(currentTime.getTime() + milliseconds); }, setAccountEmail(value) { accountEmail = value; } };
+  return { service, patient, messages, passwordHashes, getInvitation() { return invitation; }, advance(milliseconds) { currentTime = new Date(currentTime.getTime() + milliseconds); }, setAccountEmail(value) { accountEmail = value; } };
 }
 
 test('portal invitation requires OTP and links the existing Patient without creating another Patient', async () => {
@@ -40,6 +42,18 @@ test('invitation delivery failure is controlled after the clinic Patient remains
   await assert.rejects(() => c.service.issue('patient-1', 'walkin@example.com'));
   assert.equal(c.patient._id, 'patient-1');
   assert.equal(c.patient.user_profile_id, null);
+});
+
+test('delivery metadata records provider acceptance and failure without changing Patient identity', async () => {
+  const accepted = context();
+  await accepted.service.issue('patient-1', 'walkin@example.com');
+  assert.equal(accepted.patient._id, 'patient-1');
+  assert.equal(accepted.getInvitation().delivery_status, 'sent');
+  const failed = context({ deliveryFails: true });
+  await assert.rejects(() => failed.service.issue('patient-1', 'walkin@example.com'));
+  assert.equal(failed.patient._id, 'patient-1');
+  assert.equal(failed.patient.user_profile_id, null);
+  assert.equal(failed.getInvitation().delivery_status, 'failed');
 });
 
 test('invalid email, an existing account, and an already-linked Patient block invitation creation', async () => {

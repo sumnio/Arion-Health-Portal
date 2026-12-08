@@ -194,7 +194,7 @@ export const ASSISTANT_KNOWLEDGE_BASE = Object.freeze([
     category: ASSISTANT_INTENTS.APPOINTMENT_HELP,
     phrases: ['how do i book an appointment', 'make an appointment', 'request an appointment'],
     patterns: [/\b(?:book|make|request|schedule|set up)\w*\b.*\bappointment\b/i, /\bappointment\b.*\b(?:book|make|request|schedule|set up)\w*\b/i, /\bneed (?:to see|an appointment with) (?:a )?doctor\b/i],
-    response: 'Open Book Appointment, choose a Doctor and an available published time within the next 14 days, enter the visit details, and submit the request. Patient bookings start as Pending and are not instantly confirmed; Arion Assistant cannot book for you.',
+    response: 'Open Book Appointment, choose a Doctor and an available published time within the next 14 days, enter the visit details, and submit the request. A successful booking is immediately Scheduled; Staff confirms arrival at the clinic before it enters the active queue. Arion Assistant cannot book for you.',
   }),
   knowledgeEntry({
     id: 'arrival_check_in',
@@ -229,14 +229,14 @@ export const ASSISTANT_KNOWLEDGE_BASE = Object.freeze([
     category: ASSISTANT_INTENTS.APPOINTMENT_HELP,
     phrases: ['what does pending mean', 'pending appointment'],
     patterns: [/\bpending\b/i],
-    response: 'Pending means your appointment request is waiting for clinic confirmation. Check My Appointments for its current status.',
+    response: 'Scheduled means your appointment slot was booked and you have not checked in yet. Check My Appointments for its current status.',
   }),
   knowledgeEntry({
     id: 'status_confirmed',
     category: ASSISTANT_INTENTS.APPOINTMENT_HELP,
     phrases: ['what does confirmed mean', 'confirmed appointment'],
     patterns: [/\bconfirmed\b/i],
-    response: 'Confirmed means the clinic has accepted the scheduled appointment. On the clinic day, Staff still confirms your arrival before you enter the active queue.',
+    response: 'Checked In means clinic Staff confirmed your physical arrival. The appointment can then enter the active queue.',
   }),
   knowledgeEntry({
     id: 'status_completed',
